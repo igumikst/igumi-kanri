@@ -35,12 +35,12 @@ export default function GaisanCalc({ cust, pp, nav }) {
         if (!ids.length) { setSections([]); setLoading(false); return; }
         // 2) その項目(表示中のものだけ)と、タブ名・並び用のグループ
         const [{ data: items, error: iErr }, { data: groups }] = await Promise.all([
-          supabase.from("price_items").select("id,name,spec,unit,sale_price,price_group_id,is_active").in("id", ids),
+          supabase.from("price_items").select("id,name,spec,unit,sale_price,price_group_id,is_active,sort_order").in("id", ids).order("sort_order"),
           supabase.from("price_groups").select("id,name,sort_order"),
         ]);
         if (iErr) throw iErr;
         const gById = Object.fromEntries((groups || []).map((g) => [g.id, g]));
-        // グループごとにまとめる。グループの並び順(sort_order)でタブを並べる
+        // グループごとにまとめる。グループの並び順(sort_order)でタブを並べる。項目も単価表の並び順のまま
         const byGroup = new Map();
         for (const r of items || []) {
           if (r.is_active === false) continue;

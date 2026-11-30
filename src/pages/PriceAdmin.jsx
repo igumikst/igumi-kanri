@@ -60,7 +60,7 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
   const groupsForCategory = categoryFilter ? groupsForSet.filter(g => g.category === categoryFilter) : groupsForSet;
   const groupsMap = useMemo(() => Object.fromEntries(priceGroups.map(g => [g.id, g])), [priceGroups]);
 
-  const itemsForSet = priceItems.filter(i => i.price_set_id === activeSetId && (showInactive || i.is_active !== false));
+  const itemsForSet = priceItems.filter(i => i.price_set_id === activeSetId && (showInactive || i.is_active !== false)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   const unconfirmedCount = itemsForSet.filter(i => i.is_active !== false && !priceCosts[i.id]?.cost_confirmed).length;
 
   const allFiltered = itemsForSet.filter(i => {
@@ -127,6 +127,25 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
     setGaisanIds(next);
     const { error } = await supabase.from("home_settings").upsert({ id: "gaisan_items", value: { ids: [...next] }, updated_at: new Date().toISOString() });
     if (error) { alert(describeError(error, "概算の設定の保存")); setGaisanIds(gaisanIds); }
+  };
+
+  // 項目の並び順を1つ上/下に入れ替える(概算の表示順もこれで変わる)
+  const [reordering, setReordering] = useState(false);
+  const moveItem = async (item, dir, list) => {
+    if (reordering) return;
+    const idx = list.findIndex(i => i.id === item.id);
+    const j = idx + dir;
+    if (j < 0 || j >= list.length) return;
+    const other = list[j];
+    const a = item.sort_order ?? 0, b = other.sort_order ?? 0;
+    let sItem, sOther;
+    if (a !== b) { sItem = b; sOther = a; } else { sItem = dir < 0 ? a - 1 : a + 1; sOther = a; }
+    setReordering(true);
+    const e1 = (await supabase.from("price_items").update({ sort_order: sItem }).eq("id", item.id)).error;
+    const e2 = (await supabase.from("price_items").update({ sort_order: sOther }).eq("id", other.id)).error;
+    if (e1 || e2) { alert(describeError(e1 || e2, "並べ替え")); setReordering(false); return; }
+    setPriceItems(prev => prev.map(i => i.id === item.id ? { ...i, sort_order: sItem } : i.id === other.id ? { ...i, sort_order: sOther } : i));
+    setReordering(false);
   };
 
   // 項目を別のグループへ移動する(すぐ保存。概算のタブ分けもこれで変わる)
@@ -311,6 +330,7 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>原価🔒</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>確認済み</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#0D9488", textAlign: "center" }} title="チェックした項目が「概算費用計算」に出ます">💰概算</th>
+                        <th style={{ padding: "6px 4px", fontSize: 11, color: "#6B7280", textAlign: "center" }}>並び</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280" }}></th>
                       </tr>
                     </thead>
@@ -346,6 +366,10 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
                             </td>
                             <td style={{ padding: "6px 8px", textAlign: "center" }}>
                               <input type="checkbox" checked={gaisanIds.has(item.id)} onChange={e => toggleGaisan(item.id, e.target.checked)} style={{ width: 17, height: 17, accentColor: "#0D9488" }} />
+                            </td>
+                            <td style={{ padding: "6px 4px", textAlign: "center" }}>
+                              <button onClick={() => moveItem(item, -1, filtered)} disabled={reordering} title="上へ" style={{ display: "block", width: 28, height: 24, margin: "0 auto 3px", borderRadius: 6, border: "1px solid #D1D5DB", background: "#fff", cursor: "pointer", fontSize: 12, color: "#374151" }}>▲</button>
+                              <button onClick={() => moveItem(item, 1, filtered)} disabled={reordering} title="下へ" style={{ display: "block", width: 28, height: 24, margin: "0 auto", borderRadius: 6, border: "1px solid #D1D5DB", background: "#fff", cursor: "pointer", fontSize: 12, color: "#374151" }}>▼</button>
                             </td>
                             <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>
                               <button onClick={() => saveRow(item)} disabled={!dirty || savingId === item.id} style={{ padding: "5px 12px", borderRadius: 8, border: "none", background: dirty ? "#1A3A5C" : "#F3F4F6", color: dirty ? "#fff" : "#9CA3AF", fontSize: 11, fontWeight: 700, cursor: dirty ? "pointer" : "default", marginBottom: 4, display: "block" }}>
