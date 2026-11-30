@@ -75,13 +75,16 @@
 .igdash .tag.tai{background:#e0f0ff;color:#0b4f8a}
 .igdash .pbasis{font-size:11px;font-weight:500;color:var(--sub);margin-left:8px}
 .igdash .kbasis{margin-top:6px;line-height:1.7}
-.igdash .kbasis .pbasis{margin-left:0;font-size:10px}
+.igdash .kbasis .pbasis,.igdash .kbasis .pbt{margin-left:0;font-size:10px}
 .igdash tr.crewrow{cursor:pointer}
 .igdash tr.crewrow td.tl{white-space:nowrap}
 .igdash tr.crewrow:hover{background:#f6f9fd}
 .igdash tr.crewdetail > td{background:#f8fafc;padding:4px 8px 10px}
 .igdash table.pt.sub th{cursor:default;font-size:12px}
 .igdash table.pt.sub td{font-size:12px;padding:7px 8px}
+.igdash tr.crewrow td[data-label="完工日"],.igdash table.pt.sub td[data-label="完工日"]{white-space:nowrap}
+/* スマホ専用の部品(PCでは隠す) */
+.igdash .pbtoggle,.igdash .msort{display:none}
 
 @media (max-width: 899px){
   .igdash{padding:12px}
@@ -101,4 +104,74 @@
   .igdash .pckpi span{font-size:16px}
   .igdash .pckpi small{margin-top:3px;font-size:11px}
   .igdash .pckpi b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+
+/* スマホ(アプリの判定と同じ767px以下): 横スクロールしないよう、表を1件ずつのカードにして、帯・札を小さくする */
+@media (max-width: 767px){
+  .igdash{padding:10px}
+  .igdash .panel{padding:10px}
+  .igdash .pcrow{margin-top:8px;gap:8px}
+
+  /* 絞り込み */
+  .igdash .pcfilter{gap:6px 8px;padding:8px 10px;margin-bottom:8px}
+  .igdash .pcfilter label{flex:1 1 calc(50% - 4px);min-width:0;font-size:11px}
+  .igdash .pcfilter select{padding:5px 8px;font-size:13px;margin-top:2px}
+
+  /* 何月分かの帯: 説明は「基準の見方」を押したときだけ出す */
+  .igdash .pbanner{padding:8px 10px;margin-bottom:8px;border-left-width:4px}
+  .igdash .pbmain{gap:6px;align-items:center}
+  .igdash .pbmain b{font-size:16px}
+  .igdash .pbrange{font-size:12px}
+  .igdash .pbtoggle{display:inline-block;margin-left:auto;border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:999px;font:inherit;font-size:11px;padding:2px 10px;cursor:pointer}
+  .igdash .pbnote{display:none;margin-top:6px;font-size:11px;line-height:1.7}
+  .igdash .pbnote.show{display:block}
+  .igdash .pbclip{margin-top:4px;font-size:11px}
+
+  /* 札: 月の名前・期間は上の帯に出ているので、カードや見出しでは省く */
+  .igdash .kbasis{margin-top:3px}
+  .igdash .kbasis .pbt,.igdash .pbasis .pbr{display:none}
+  .igdash .pbasis{margin-left:4px}
+  .igdash .panel h3{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
+  .igdash .panel h3 .pbasis{margin-left:2px}
+
+  /* 数字のカード */
+  .igdash .pckpi > span:first-child{display:none}
+  .igdash .pckpi small{margin-top:0}
+  .igdash .pcgrid4.five .pckpi:last-child{grid-column:1/-1}
+
+  /* 表 → カード */
+  .igdash .scroll{overflow-x:visible}
+  .igdash .msort{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--sub)}
+  .igdash .msort select{flex:1;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;background:#fff;color:var(--ink)}
+  .igdash table.pt.cardable,.igdash table.pt.cardable tbody{display:block;width:100%}
+  .igdash table.pt.cardable thead{display:none}
+  .igdash table.pt.cardable tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+  .igdash table.pt.cardable td{display:block;padding:0;border:0;text-align:left;font-size:13px;min-width:0;overflow-wrap:anywhere}
+  .igdash table.pt.cardable td::before{content:attr(data-label);display:block;font-size:10px;font-weight:500;color:var(--sub);line-height:1.4}
+  .igdash table.pt.cardable td:not([data-label])::before{display:none}
+
+  /* 担当者別集計: 1行目=担当者、2行目=取引先、その下に数字 */
+  .igdash table.reps td:nth-child(2){grid-column:1/-1;order:-2;font-size:15px;font-weight:800;color:var(--navy)}
+  .igdash table.reps td:nth-child(1){grid-column:1/-1;order:-1;font-size:11px;color:var(--sub)}
+  .igdash table.reps td:nth-child(1)::before,.igdash table.reps td:nth-child(2)::before{display:none}
+
+  /* 班別集計: 1行目=班と完工日の範囲、その下に数字2行 */
+  .igdash table.crews tr.crewrow td:nth-child(1){grid-column:1/3;font-size:15px;font-weight:800;color:var(--navy);white-space:normal}
+  .igdash table.crews tr.crewrow td:nth-child(2){grid-column:3;text-align:right;font-size:12px;color:var(--sub);white-space:normal}
+  .igdash table.crews tr.crewrow td:nth-child(1)::before{display:none}
+  .igdash table.crews tr.crewrow td:nth-child(2)::before{text-align:right}
+  .igdash tr.crewrow:active{background:#eef4fb}
+
+  /* 班の内訳(中の見積): 小さく2行で */
+  .igdash table.pt.cardable tr.crewdetail{display:block;padding:0;border-bottom:0}
+  .igdash table.pt.cardable tr.crewdetail > td{display:block;background:#f8fafc;border-radius:8px;padding:2px 8px 4px;margin:2px 0 8px}
+  .igdash table.pt.cardable.sub tr{grid-template-columns:auto minmax(0,1fr) auto auto;gap:2px 8px;padding:7px 0}
+  .igdash table.pt.cardable.sub td::before{display:none}
+  .igdash table.pt.cardable.sub td:nth-child(1){grid-column:1;font-size:12px;color:var(--sub)}
+  .igdash table.pt.cardable.sub td:nth-child(2){grid-column:2/-1;font-size:12px;font-weight:700}
+  .igdash table.pt.cardable.sub td:nth-child(3){grid-column:1/3;font-size:11px;color:var(--sub)}
+  .igdash table.pt.cardable.sub td:nth-child(4){grid-column:3;font-size:12px;text-align:right}
+  .igdash table.pt.cardable.sub td:nth-child(5){grid-column:4;font-size:12px;text-align:right}
+  .igdash table.pt.cardable.sub td:nth-child(4)::before,.igdash table.pt.cardable.sub td:nth-child(5)::before{display:inline;content:"売上 ";font-size:10px;font-weight:500;color:var(--sub)}
+  .igdash table.pt.cardable.sub td:nth-child(5)::before{content:"粗利 "}
 }
