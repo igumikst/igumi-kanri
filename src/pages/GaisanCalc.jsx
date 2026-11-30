@@ -9,6 +9,8 @@ import { TAX_RATE_PERCENT, TAX_ROUNDING, roundBy } from "../lib/quoteExport/load
 // 値段を変えるときは、直した単価表をもう一度取り込めば、新しいほうが自動で使われる。
 // 「漏水配管修繕工事費」の行で区切って、2種類(タブ)に分ける。区切り行の規格がタブの名前になる。
 // 新しい表は作らない(DBの変更なし)。このページは「読むだけ」で、原価(quote_item_costs)は読まない。
+// 単価(項目ごとの金額)は、画面にもコピーする文章にも出さない。見えるのはトータルだけ(虎生の指示 2026-11-30。
+// 単価は社外に知られたくないため。合計の計算には使うので、データとしては読んでいる)。
 // 金額はあくまで概算: 正式な金額は見積書で出す前提(コピーする文章にもその一言を入れる)。
 
 const norm = (s) => (s == null ? "" : String(s)).normalize("NFKC").toLowerCase().replace(/\s+/g, "");
@@ -125,7 +127,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const taxIncl = subtotal + tax;
 
   const copyText = async () => {
-    const lines = picked.map((p) => `・${p.name}${p.spec ? `(${p.spec})` : ""} ${yen(p.price)} ×${Number(p.qty) || 0} = ${yen(lineTotal(p))}`);
+    // 項目ごとの金額は入れない(トータルだけ)
+    const lines = picked.map((p) => `・${p.name}${p.spec ? `(${p.spec})` : ""} ×${Number(p.qty) || 0}${p.unit || ""}`);
     const text = [
       "【概算のご案内】",
       ...lines,
@@ -178,7 +181,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
                       {p.name}
                       {p.manual && <span style={{ fontSize: 10, color: "#D97706", background: "#FEF3C7", borderRadius: 6, padding: "1px 6px", marginLeft: 6, fontWeight: 700 }}>手入力</span>}
                     </div>
-                    <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{p.spec ? `${p.spec}\u3000` : ""}{yen(p.price)}{p.unit ? ` / ${p.unit}` : ""}</div>
+                    {(p.spec || p.unit) && <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{p.spec}{p.unit ? `（${p.unit}）` : ""}</div>}
                   </div>
                   <button onClick={() => removeItem(p.key)} style={{ border: "none", background: "none", color: "#9CA3AF", fontSize: 16, cursor: "pointer", padding: 4, flexShrink: 0 }}>✕</button>
                 </div>
@@ -190,7 +193,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
                     style={{ ...inp, width: 76, textAlign: "center", padding: "8px 6px" }}
                   />
                   <button onClick={() => stepQty(p.key, 1)} style={qtyBtn}>＋</button>
-                  <div style={{ flex: 1, textAlign: "right", fontSize: 15, fontWeight: 800, color: "#1A3A5C" }}>{yen(lineTotal(p))}</div>
+                  <div style={{ flex: 1 }} />
                 </div>
               </div>
             ))}
@@ -262,7 +265,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
                   {pickedQty[`db:${it.id}`] && (
                     <span style={{ fontSize: 11, fontWeight: 800, color: "#2563EB", background: "#DBEAFE", borderRadius: 10, padding: "2px 8px", flexShrink: 0 }}>×{pickedQty[`db:${it.id}`]}</span>
                   )}
-                  <div style={{ fontSize: 14, fontWeight: 800, color: "#1A3A5C", flexShrink: 0 }}>{yen(it.price)}</div>
                 </button>
               ))}
             </div>
