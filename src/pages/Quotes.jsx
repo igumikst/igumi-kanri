@@ -25,6 +25,7 @@ import { loadQuoteForExport } from "../lib/quoteExport/loadQuoteForExport";
 import { exportQuoteXlsx } from "../lib/quoteExport/buildQuoteXlsx";
 import { exportQuotePdf } from "../lib/quoteExport/buildQuotePdf";
 import { getValidDeviceAssigneeName, setDeviceAssigneeName } from "../lib/deviceAssignee";
+import { quoteDateLine } from "../lib/quoteDates";
 import { applyRate, MARKUP_CHOICE_OPTIONS, CUSTOM_RATE_MIN, CUSTOM_RATE_MAX, resolveMarkupChoice, rateFromChoice, resolveDefaultMarkupFor } from "../lib/quoteImport/markup";
 
 // 見積の状態は、画面上は「発注前」「完工済」の2つだけ。DBの値は既存の制約に合わせる
@@ -339,7 +340,7 @@ ${e.message}` : "見積書を出力できませんでした。");
       try {
         const projectPatch = await adoptQuoteInDb(supabase, { quoteId: quote.id, projectId: quoteProjectId, gp, completedOn });
         setPjs(prev => prev.map(p => p.id === quoteProjectId ? { ...p, ...projectPatch, updated_at: new Date().toISOString() } : p));
-        upsertWonQuote(quote.id, { project_id: quoteProjectId, total_amount: quote.total_amount || 0, gross_profit: Math.round(gp), completed_on: completedOn, profit_confirmed: !!quote.profit_confirmed, crew_id: quote.crew_id || null });
+        upsertWonQuote(quote.id, { project_id: quoteProjectId, title: quote.title, created_at: quote.created_at, total_amount: quote.total_amount || 0, gross_profit: Math.round(gp), completed_on: completedOn, profit_confirmed: !!quote.profit_confirmed, crew_id: quote.crew_id || null });
         removeSubmittedQuote(quote.id);
       } catch (e) { alert(e.message); }
       await loadQuotes();
@@ -560,6 +561,7 @@ ${e.message}` : "見積書を出力できませんでした。");
   const persistQuote = async ({ adopt, unadopt, recalcOnly, completedOn }) => {
     setSaving(true);
     let quoteId = ed.id;
+    let newCreatedAt = null; // 新しく作った見積の作成日時(ダッシュボードの内訳に作成日を出すため)
     // construction_type・crew_id・profit_confirmedは保存のたびに今のed(編集状態)の値を書き込むが、
     // profit_confirmed自体は「班を変更してis_ownが変わったとき」だけ変わる値なので、
     // 明細・金額だけの編集では実質触らないことになる(第8弾テーマ21)
@@ -570,6 +572,7 @@ ${e.message}` : "見積書を出力できませんでした。");
       const { data, error } = await supabase.from("quotes").insert([{ ...payload, quote_no: String(Math.max(0, ...quotes.map(quoteNoNum)) + 1) }]).select();
       if (error) { alert(describeError(error, "保存")); setSaving(false); return; }
       quoteId = data[0].id;
+      newCreatedAt = data[0].created_at || null;
     } else {
       const { error } = await supabase.from("quotes").update(payload).eq("id", quoteId);
       if (error) { alert(describeError(error, "保存")); setSaving(false); return; }
@@ -596,7 +599,7 @@ ${e.message}` : "見積書を出力できませんでした。");
       if (adopt) {
         const projectPatch = await adoptQuoteInDb(supabase, { quoteId, projectId: quoteProjectId, gp, completedOn });
         setPjs(prev => prev.map(p => p.id === quoteProjectId ? { ...p, ...projectPatch, updated_at: new Date().toISOString() } : p));
-        upsertWonQuote(quoteId, { project_id: quoteProjectId, total_amount: Math.round(total), gross_profit: Math.round(gp), completed_on: completedOn, profit_confirmed: !!ed.profit_confirmed, crew_id: ed.crew_id || null });
+        upsertWonQuote(quoteId, { project_id: quoteProjectId, title: ed.title.trim(), ...(newCreatedAt || quotes.find(x => x.id === quoteId)?.created_at ? { created_at: newCreatedAt || quotes.find(x => x.id === quoteId).created_at } : {}), total_amount: Math.round(total), gross_profit: Math.round(gp), completed_on: completedOn, profit_confirmed: !!ed.profit_confirmed, crew_id: ed.crew_id || null });
       } else if (unadopt) {
         const projectPatch = await unadoptQuoteInDb(supabase, { quoteId, projectId: quoteProjectId });
         setPjs(prev => prev.map(p => p.id === quoteProjectId ? { ...p, ...projectPatch, updated_at: new Date().toISOString() } : p));
@@ -705,6 +708,11 @@ ${e.message}` : "見積書を出力できませんでした。");
                                 <span style={{ background: st.bg, color: st.text, border: `1px solid ${st.border}`, borderRadius: 6, padding: "2px 9px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>{st.label}</span>
                               </div>
                             </div>
+                            {(() => {
+                              // いつ作って、いつ完工したか(発注前は、作ってから何日たったか)
+                              const dl = quoteDateLine({ createdAt: q.created_at, completedOn: q.completed_on, status: q.status });
+                              return dl ? <div style={{ fontSize: 11, color: q.status === "won" ? "#065F46" : "#6B7280", marginBottom: 5, fontWeight: 600 }}>🗓 {dl}</div> : null;
+                            })()}
                             {isUnadoptedWon && <div style={{ background: "#FEF2F2", color: "#991B1B", border: "1px solid #FECACA", borderRadius: 6, padding: "3px 8px", fontSize: 11, fontWeight: 700, marginBottom: 5, display: "inline-block" }}>⚠️ 未採用(売上に未反映)</div>}
                             <div style={{ fontSize: 15, fontWeight: 800, color: "#E07B39" }}>{fmt(q.total_amount)}</div>
                             {q.applied_rates?.rate != null && <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 2 }}>掛け率 ×{Number.isInteger(q.applied_rates.rate) ? q.applied_rates.rate.toFixed(1) : q.applied_rates.rate}</div>}

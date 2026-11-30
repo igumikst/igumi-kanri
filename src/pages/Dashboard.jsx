@@ -57,6 +57,7 @@ export default function Dashboard({ pjs, wonQuotes, submittedQuotes, cos, tks, l
       // 班別集計の内訳(どの見積の数字か)を出すための表示用。集計には使わない
       projectName: p?.name || "",
       title: q.title || "",
+      createdAt: q.created_at || "", // 内訳に「作成日→完工日」を出すための表示用
     };
   }).filter(q => q.completedOn);
 

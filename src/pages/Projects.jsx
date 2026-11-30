@@ -138,7 +138,7 @@ export default function Projects({ pjs, wonQuotes, setWonQuotes, submittedQuotes
         setQuotes(prev => prev.map(q => q.id === quote.id ? { ...q, is_adopted: true, status: "won" } : q));
         setWonQuotes(prev => prev.some(q => q.id === quote.id)
           ? prev.map(q => q.id === quote.id ? { ...q, project_id: selP.id, total_amount: quote.total_amount || 0, gross_profit: Math.round(gp), completed_on: completedOn, profit_confirmed: !!quote.profit_confirmed, crew_id: quote.crew_id || null } : q)
-          : [...prev, { id: quote.id, project_id: selP.id, total_amount: quote.total_amount || 0, gross_profit: Math.round(gp), completed_on: completedOn, profit_confirmed: !!quote.profit_confirmed, crew_id: quote.crew_id || null }]);
+          : [...prev, { id: quote.id, project_id: selP.id, title: quote.title, created_at: quote.created_at, total_amount: quote.total_amount || 0, gross_profit: Math.round(gp), completed_on: completedOn, profit_confirmed: !!quote.profit_confirmed, crew_id: quote.crew_id || null }]);
         setSubmittedQuotes(prev => prev.filter(q => q.id !== quote.id));
       } catch (e) { alert(e.message); }
       setConf(null);
@@ -305,7 +305,7 @@ export default function Projects({ pjs, wonQuotes, setWonQuotes, submittedQuotes
   const refreshAfterMerge = async () => {
     const [{ data: pjData }, { data: wq }, { data: sq }, { data: rf }] = await Promise.all([
       supabase.from("projects").select("*").order("updated_at", { ascending: false, nullsFirst: false }),
-      supabase.from("quotes").select("id,project_id,title,total_amount,gross_profit,completed_on,profit_confirmed,crew_id").eq("status", "won"),
+      supabase.from("quotes").select("id,project_id,title,total_amount,gross_profit,completed_on,profit_confirmed,crew_id,created_at").eq("status", "won"),
       supabase.from("quotes").select("id,project_id").neq("status", "won"),
       supabase.from("report_files").select("project_id,hidden_at"),
     ]);

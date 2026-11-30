@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { fmt, PROJECT_STATS_SINCE } from "../lib/constants";
+import { jstDay, shortDay, daysBetween } from "../lib/quoteDates";
 import "./DashboardPC.css";
 
 // 発注済み/未発注の2区分の色(Quotes.jsxの完工済み=緑・発注前=青と合わせる)
@@ -712,7 +713,7 @@ export default function DashboardPC({
                           <table className="pt cardable sub">
                             <thead>
                               <tr>
-                                <th className="tl">完工日</th>
+                                <th className="tl">作成→完工</th>
                                 <th className="tl">案件名</th>
                                 <th className="tl">見積名</th>
                                 <th>売上</th>
@@ -722,7 +723,12 @@ export default function DashboardPC({
                             <tbody>
                               {g.quotes.map(q => (
                                 <tr key={q.id}>
-                                  <td className="tl" data-label="完工日">{dayText(q.completedOn)}</td>
+                                  <td className="tl" data-label="作成→完工">{(() => {
+                                    // 作成日→完工日(かかった日数)。作成日が分からない古いデータは、完工日だけ出す
+                                    const c = jstDay(q.createdAt);
+                                    const n = c ? daysBetween(c, q.completedOn) : null;
+                                    return <>{c ? <>{shortDay(c)} → </> : null}<b>{dayText(q.completedOn)}</b>{n !== null && n >= 0 ? <span className="dd"> ({n}日)</span> : null}</>;
+                                  })()}</td>
                                   <td className="tl" data-label="案件名">{q.projectName || "—"}</td>
                                   <td className="tl" data-label="見積名">{q.title || "—"}</td>
                                   <td data-label="売上">{fmt(q.sell)}</td>

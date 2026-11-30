@@ -82,7 +82,8 @@
 .igdash tr.crewdetail > td{background:#f8fafc;padding:4px 8px 10px}
 .igdash table.pt.sub th{cursor:default;font-size:12px}
 .igdash table.pt.sub td{font-size:12px;padding:7px 8px}
-.igdash tr.crewrow td[data-label="完工日"],.igdash table.pt.sub td[data-label="完工日"]{white-space:nowrap}
+.igdash tr.crewrow td[data-label="完工日"],.igdash table.pt.sub td[data-label="作成→完工"]{white-space:nowrap}
+.igdash table.pt.sub .dd{color:var(--sub);font-weight:500}
 /* スマホ専用の部品(PCでは隠す) */
 .igdash .pbtoggle,.igdash .msort{display:none}
 
@@ -165,13 +166,16 @@
   /* 班の内訳(中の見積): 小さく2行で */
   .igdash table.pt.cardable tr.crewdetail{display:block;padding:0;border-bottom:0}
   .igdash table.pt.cardable tr.crewdetail > td{display:block;background:#f8fafc;border-radius:8px;padding:2px 8px 4px;margin:2px 0 8px}
-  .igdash table.pt.cardable.sub tr{grid-template-columns:auto minmax(0,1fr) auto auto;gap:2px 8px;padding:7px 0}
+  /* 1段目=案件名 / 2段目=見積名・売上・粗利 / 3段目=作成→完工(日数) */
+  .igdash table.pt.cardable.sub tr{grid-template-columns:minmax(0,1fr) auto auto;gap:2px 10px;padding:7px 0}
   .igdash table.pt.cardable.sub td::before{display:none}
-  .igdash table.pt.cardable.sub td:nth-child(1){grid-column:1;font-size:12px;color:var(--sub)}
-  .igdash table.pt.cardable.sub td:nth-child(2){grid-column:2/-1;font-size:12px;font-weight:700}
-  .igdash table.pt.cardable.sub td:nth-child(3){grid-column:1/3;font-size:11px;color:var(--sub)}
-  .igdash table.pt.cardable.sub td:nth-child(4){grid-column:3;font-size:12px;text-align:right}
-  .igdash table.pt.cardable.sub td:nth-child(5){grid-column:4;font-size:12px;text-align:right}
+  .igdash table.pt.cardable.sub td:nth-child(2){grid-column:1/-1;order:1;font-size:12px;font-weight:700}
+  .igdash table.pt.cardable.sub td:nth-child(3){grid-column:1;order:2;font-size:11px;color:var(--sub)}
+  .igdash table.pt.cardable.sub td:nth-child(4){grid-column:2;order:3;font-size:12px;text-align:right}
+  .igdash table.pt.cardable.sub td:nth-child(5){grid-column:3;order:4;font-size:12px;text-align:right}
+  .igdash table.pt.cardable.sub td:nth-child(1){grid-column:1/-1;order:5;font-size:11px;color:var(--sub)}
+  .igdash table.pt.cardable.sub td:nth-child(1)::before{display:inline;content:"🗓 作成→完工 ";font-size:10px;font-weight:500;color:var(--sub)}
+  .igdash table.pt.cardable.sub td:nth-child(1) b{color:#065f46}
   .igdash table.pt.cardable.sub td:nth-child(4)::before,.igdash table.pt.cardable.sub td:nth-child(5)::before{display:inline;content:"売上 ";font-size:10px;font-weight:500;color:var(--sub)}
   .igdash table.pt.cardable.sub td:nth-child(5)::before{content:"粗利 "}
 }

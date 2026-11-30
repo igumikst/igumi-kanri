@@ -153,7 +153,7 @@ export default function App() {
       supabase.from("company_branches").select("*").then(r => r, e => ({ data: null, error: e })),
       supabase.from("crews").select("*").eq("is_active", true).order("sort_order").then(r => r, e => ({ data: null, error: e })),
       // 完工済みの見積は全件、件数が少ないので軽く読む(ダッシュボード・右パネルの完工日基準の集計に使う)
-      supabase.from("quotes").select("id,project_id,title,total_amount,gross_profit,completed_on,profit_confirmed,crew_id").eq("status", "won"),
+      supabase.from("quotes").select("id,project_id,title,total_amount,gross_profit,completed_on,profit_confirmed,crew_id,created_at").eq("status", "won"),
       // 発注前(完工済みでない)見積も軽く読む(案件管理の「未発注」ソート・進行中の判定に使う。第8弾テーマ3)
       supabase.from("quotes").select("id,project_id").neq("status", "won"),
     ]);
