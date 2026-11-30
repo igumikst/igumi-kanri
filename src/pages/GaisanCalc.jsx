@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../lib/supabase";
 import { TAX_RATE_PERCENT, TAX_ROUNDING, roundBy } from "../lib/quoteExport/loadQuoteForExport";
 
@@ -7,12 +7,15 @@ import { TAX_RATE_PERCENT, TAX_ROUNDING, roundBy } from "../lib/quoteExport/load
 // 項目と金額は、概算専用のテーブル gaisan_items から読む(虎生の指示 2026-11-30)。
 // このテーブルはアプリからは「読むだけ」: 追加・変更・削除は、クロードが作ったSQLを虎生がSupabaseで実行した
 // ときだけできる(見積や単価表の画面からは、誰も触れない)。グループ(section列)ごとにタブで分けて出す。
+// 「漏水配管修繕工事費」は、その種類の工事の基本料(材料に加算されるもの)。グループの材料を選んだら、
+// 自動で1つ追加する(入れ忘れ防止。手で消したら、そのあとは勝手に戻さない)。
 // 単価(項目ごとの金額)は、画面にもコピーする文章にも出さない。見えるのはトータルだけ(虎生の指示 2026-11-30。
 // 単価は社外に知られたくないため。合計の計算には使うので、データとしては読んでいる)。
 // 金額はあくまで概算: 正式な金額は見積書で出す前提(コピーする文章にもその一言を入れる)。
 
 const norm = (s) => (s == null ? "" : String(s)).normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const yen = (n) => "¥" + Math.round(Number(n) || 0).toLocaleString();
+const FEE_MARK = norm("漏水配管修繕工事費"); // この名前の項目は、グループの基本工事費
 export default function GaisanCalc({ cust, pp, nav }) {
   const [sections, setSections] = useState([]); // [{label, items:[{id,name,spec,unit,price,section}]}]
   const [tab, setTab] = useState(0);
@@ -22,6 +25,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const [picked, setPicked] = useState([]);
   const [manual, setManual] = useState({ name: "", price: "" }); // その場だけの手入力(保存しない)
   const [copied, setCopied] = useState(false);
+  const dismissedFees = useRef(new Set()); // 手で消した工事費は、自動で追加し直さない
 
   useEffect(() => {
     const load = async () => {
@@ -58,6 +62,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
   }, []);
 
   const allItems = useMemo(() => sections.flatMap((s) => s.items), [sections]);
+  // グループごとの基本工事費(名前に「漏水配管修繕工事費」が入っている項目)
+  const feeOf = useMemo(() => sections.map((s) => s.items.find((it) => norm(it.name).includes(FEE_MARK)) || null), [sections]);
   const itemCount = allItems.length;
 
   // 検索中は全グループ横断で探し、検索していないときは選んだタブの項目を出す
@@ -78,7 +84,16 @@ export default function GaisanCalc({ cust, pp, nav }) {
       const key = `db:${it.id}`;
       const i = prev.findIndex((p) => p.key === key);
       if (i >= 0) return prev.map((p, idx) => (idx === i ? { ...p, qty: (Number(p.qty) || 0) + 1 } : p));
-      return [...prev, { key, name: it.name, spec: it.spec, unit: it.unit, price: it.price, qty: 1, manual: false }];
+      let next = [...prev, { key, name: it.name, spec: it.spec, unit: it.unit, price: it.price, qty: 1, manual: false }];
+      // このグループの基本工事費を、自動で1つ追加する(すでにある・手で消した、ときは足さない)
+      const fee = feeOf[it.section];
+      if (fee && fee.id !== it.id) {
+        const feeKey = `db:${fee.id}`;
+        if (!next.some((p) => p.key === feeKey) && !dismissedFees.current.has(feeKey)) {
+          next = [{ key: feeKey, name: fee.name, spec: fee.spec, unit: fee.unit, price: fee.price, qty: 1, manual: false, fee: true }, ...next];
+        }
+      }
+      return next;
     });
   };
 
@@ -94,7 +109,10 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const setQty = (key, v) => setPicked((prev) => prev.map((p) => (p.key === key ? { ...p, qty: v } : p)));
   const stepQty = (key, d) =>
     setPicked((prev) => prev.map((p) => (p.key === key ? { ...p, qty: Math.max(1, (Number(p.qty) || 0) + d) } : p)));
-  const removeItem = (key) => setPicked((prev) => prev.filter((p) => p.key !== key));
+  const removeItem = (key) => setPicked((prev) => {
+    if (prev.find((p) => p.key === key)?.fee) dismissedFees.current.add(key); // 消した工事費は覚えておく
+    return prev.filter((p) => p.key !== key);
+  });
 
   const lineTotal = (p) => Math.round((Number(p.price) || 0) * (Number(p.qty) || 0));
   const subtotal = picked.reduce((s, p) => s + lineTotal(p), 0);
@@ -156,6 +174,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
                     <div style={{ fontSize: 14, fontWeight: 700, color: "#1F2937", overflowWrap: "anywhere" }}>
                       {p.name}
                       {p.manual && <span style={{ fontSize: 10, color: "#D97706", background: "#FEF3C7", borderRadius: 6, padding: "1px 6px", marginLeft: 6, fontWeight: 700 }}>手入力</span>}
+                      {p.fee && <span style={{ fontSize: 10, color: "#2563EB", background: "#DBEAFE", borderRadius: 6, padding: "1px 6px", marginLeft: 6, fontWeight: 700 }}>自動で追加</span>}
                     </div>
                     {(p.spec || p.unit) && <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{p.spec}{p.unit ? `（${p.unit}）` : ""}</div>}
                   </div>
