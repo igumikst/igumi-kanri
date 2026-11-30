@@ -4,9 +4,9 @@ import { TAX_RATE_PERCENT, TAX_ROUNDING, roundBy } from "../lib/quoteExport/load
 
 // 概算費用計算(現場用・2026-11-30)
 // お客さんに「だいたいいくら?」と聞かれたとき、現場の人がスマホで、その場で概算を出す画面。
-// 項目と金額は、概算専用のテーブル gaisan_items から読む(虎生の指示 2026-11-30)。
-// このテーブルはアプリからは「読むだけ」: 追加・変更・削除は、クロードが作ったSQLを虎生がSupabaseで実行した
-// ときだけできる(見積や単価表の画面からは、誰も触れない)。グループ(section列)ごとにタブで分けて出す。
+// 項目と金額は、単価表(price_items)の中で「概算に出す」とチェックした項目だけを読む(虎生の指示 2026-11-30)。
+// どれを出すかは、単価・原価管理の画面でチェックして home_settings(gaisan_items)に保存する(Supabase不要)。
+// タブは、その項目のグループ(price_groups)ごとに自動で分かれる。値段も「どれを出すか」も、全部あの画面から管理できる。
 // 「漏水配管修繕工事費」は、その種類の工事の基本料(材料に加算されるもの)。グループの材料を選んだら、
 // 自動で1つ追加する(入れ忘れ防止。手で消したら、そのあとは勝手に戻さない)。
 // 単価(項目ごとの金額)は、画面にもコピーする文章にも出さない。見えるのはトータルだけ(虎生の指示 2026-11-30。
@@ -30,27 +30,31 @@ export default function GaisanCalc({ cust, pp, nav }) {
   useEffect(() => {
     const load = async () => {
       try {
-        const { data, error } = await supabase
-          .from("gaisan_items")
-          .select("id,section,name,spec,unit,price,sort_order")
-          .eq("is_active", true)
-          .order("sort_order");
-        if (error) {
-          // テーブルがまだ無い(SQL未実行)ときは、「未登録」の案内を出す
-          if (error.code === "42P01") { setSections([]); setLoading(false); return; }
-          throw error;
-        }
-        const secs = [];
-        const byLabel = new Map();
-        for (const r of data || []) {
+        // 1) 「概算に出す」とチェックされた項目のID
+        const { data: gs } = await supabase.from("home_settings").select("value").eq("id", "gaisan_items").maybeSingle();
+        const ids = Array.isArray(gs?.value?.ids) ? gs.value.ids : [];
+        if (!ids.length) { setSections([]); setLoading(false); return; }
+        // 2) その項目(表示中のものだけ)と、タブ名・並び用のグループ
+        const [{ data: items, error: iErr }, { data: groups }] = await Promise.all([
+          supabase.from("price_items").select("id,name,spec,unit,sale_price,price_group_id,is_active").in("id", ids),
+          supabase.from("price_groups").select("id,name,sort_order"),
+        ]);
+        if (iErr) throw iErr;
+        const gById = Object.fromEntries((groups || []).map((g) => [g.id, g]));
+        // グループごとにまとめる。グループの並び順(sort_order)でタブを並べる
+        const byGroup = new Map();
+        for (const r of items || []) {
+          if (r.is_active === false) continue;
           const name = (r.name || "").trim();
-          const price = Math.round(Number(r.price));
+          const price = Math.round(Number(r.sale_price));
           if (!name || !Number.isFinite(price) || price < 0) continue;
-          const lbl = (r.section || "").trim() || "その他";
-          if (!byLabel.has(lbl)) { byLabel.set(lbl, { label: lbl, items: [], idx: secs.length }); secs.push(byLabel.get(lbl)); }
-          const sec = byLabel.get(lbl);
-          sec.items.push({ id: r.id, name, spec: (r.spec || "").trim(), unit: (r.unit || "").trim(), price, section: sec.idx });
+          const g = gById[r.price_group_id];
+          const gkey = r.price_group_id || "_";
+          if (!byGroup.has(gkey)) byGroup.set(gkey, { label: (g?.name || "その他").trim(), order: g?.sort_order ?? 9999, items: [] });
+          byGroup.get(gkey).items.push({ id: r.id, name, spec: (r.spec || "").trim(), unit: (r.unit || "").trim(), price });
         }
+        const secs = [...byGroup.values()].filter((s) => s.items.length).sort((a, b) => a.order - b.order);
+        secs.forEach((s, idx) => { s.idx = idx; s.items.forEach((it) => (it.section = idx)); });
         setSections(secs);
       } catch (e) {
         console.warn("概算費用計算の読み込みエラー:", e?.message);
@@ -238,7 +242,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
           ) : itemCount === 0 ? (
             <div style={{ textAlign: "center", padding: "24px 12px", color: "#9CA3AF", fontSize: 13 }}>
               <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
-              単価表が、まだ登録されていません。<br />登録は、虎生がクロード経由(Supabase)で行います
+              概算に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「💰概算」にチェックを入れると、ここに並びます
             </div>
           ) : shown.length === 0 ? (
             <div style={{ textAlign: "center", padding: 20, color: "#9CA3AF", fontSize: 13 }}>
@@ -266,7 +270,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
           )}
           {!loading && !loadError && itemCount > 0 && (
             <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 8 }}>
-              単価表の項目({itemCount}件)。追加・変更は、虎生がクロード経由で行います
+              概算に出す項目({itemCount}件)。項目や値段は、単価・原価管理の画面から変えられます
             </div>
           )}
         </div>

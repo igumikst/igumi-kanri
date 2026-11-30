@@ -13,6 +13,8 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
   const [priceItems, setPriceItems] = useState([]);
   const [priceCosts, setPriceCosts] = useState({});
   const [activeSetId, setActiveSetId] = useState("");
+  // 概算費用計算に出す項目のID(home_settingsに保存。Supabaseを使わず画面から管理)
+  const [gaisanIds, setGaisanIds] = useState(() => new Set());
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -44,6 +46,8 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
       if (groupsRes.data) setPriceGroups(groupsRes.data);
       if (itemsRes.data) setPriceItems(itemsRes.data);
       if (costsRes.data) setPriceCosts(Object.fromEntries(costsRes.data.map(c => [c.price_item_id, c])));
+      const { data: gs } = await supabase.from("home_settings").select("value").eq("id", "gaisan_items").maybeSingle();
+      if (Array.isArray(gs?.value?.ids)) setGaisanIds(new Set(gs.value.ids));
       setLoaded(true);
     })();
   }, []);
@@ -111,6 +115,15 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
     if (error) { alert(describeError(error, "単価表の更新")); setHidingId(null); return; }
     setPriceItems(prev => prev.map(i => i.id === item.id ? { ...i, is_active: isActive } : i));
     setHidingId(null);
+  };
+
+  // 「概算に出す」チェックの切り替え。すぐ home_settings に保存する(Supabase不要)
+  const toggleGaisan = async (itemId, on) => {
+    const next = new Set(gaisanIds);
+    if (on) next.add(itemId); else next.delete(itemId);
+    setGaisanIds(next);
+    const { error } = await supabase.from("home_settings").upsert({ id: "gaisan_items", value: { ids: [...next] }, updated_at: new Date().toISOString() });
+    if (error) { alert(describeError(error, "概算の設定の保存")); setGaisanIds(gaisanIds); }
   };
 
   const groupsForAdd = priceGroups.filter(g => g.price_set_id === activeSetId);
@@ -270,6 +283,7 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>売価</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>原価🔒</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>確認済み</th>
+                        <th style={{ padding: "6px 8px", fontSize: 11, color: "#0D9488", textAlign: "center" }} title="チェックした項目が「概算費用計算」に出ます">💰概算</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280" }}></th>
                       </tr>
                     </thead>
@@ -298,6 +312,9 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
                             </td>
                             <td style={{ padding: "6px 8px" }}>
                               <input type="checkbox" checked={!!confirmed} onChange={e => updateEdit(item.id, { cost_confirmed: e.target.checked })} />
+                            </td>
+                            <td style={{ padding: "6px 8px", textAlign: "center" }}>
+                              <input type="checkbox" checked={gaisanIds.has(item.id)} onChange={e => toggleGaisan(item.id, e.target.checked)} style={{ width: 17, height: 17, accentColor: "#0D9488" }} />
                             </td>
                             <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>
                               <button onClick={() => saveRow(item)} disabled={!dirty || savingId === item.id} style={{ padding: "5px 12px", borderRadius: 8, border: "none", background: dirty ? "#1A3A5C" : "#F3F4F6", color: dirty ? "#fff" : "#9CA3AF", fontSize: 11, fontWeight: 700, cursor: dirty ? "pointer" : "default", marginBottom: 4, display: "block" }}>
