@@ -132,6 +132,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
   const [loadErr, setLoadErr] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const [vModal, setVModal] = useState(null);
+  const [vSel, setVSel] = useState(null); // 車両タブで開いている車のid(なければ、タイルだけ出す)
   const [pModal, setPModal] = useState(null);
   const [mModal, setMModal] = useState(null);
   const [conf, setConf] = useState(null);
@@ -203,6 +204,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
       const saved = data?.[0] || { id, ...row };
       setVehicles(prev => (m.id ? prev.map(v => (v.id === id ? { ...v, ...saved } : v)) : [...prev, saved]));
       if (photoPath) { const map = await signedUrlMap([photoPath]); setPhotoUrls(prev => ({ ...prev, ...map })); }
+      if (!m.id) setVSel(id); // 新しく足した車は、そのまま開いて見せる
       setVModal(null);
     } catch (e) { alert(e.message); }
     setBusy("");
@@ -323,20 +325,19 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
         {!p.accident_phone && <button onClick={() => openPolicyModal(p)} style={{ ...smallBtn("#F3F4F6", "#2563EB"), padding: "4px 10px" }}>登録する →</button>}
       </div>
     );
-    // 事故の画面用: すぐ電話できるように、見出し・証券番号・電話ボタンだけの短い形
-    const quickRow = p => (
-      <div key={p.id} style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: 10, marginTop: 8 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
-          <div style={{ fontWeight: 800, fontSize: 14, color: NAVY }}>{policyTitle(p)}</div>
-          <ExpiryBadge expiresOn={p.expires_on} />
+    // 事故の画面用: 電話ボタンだけ。どの車の電話か分かるように、車の名前(とナンバー)だけ付ける。
+    // 同じ車に保険が2件以上あるときだけ、保険の名前も付ける
+    const quickRow = p => {
+      const v = vehicleMap[p.vehicle_id];
+      const multi = !!v && kindRows("vehicle").filter(x => x.vehicle_id === p.vehicle_id).length > 1;
+      const label = v ? `🚗 ${v.name}${v.plate ? `(${v.plate})` : ""}${multi ? ` ／ ${p.title}` : ""}` : `🏗️ ${p.title}`;
+      return (
+        <div key={p.id} style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: 10, marginTop: 8 }}>
+          <div style={{ fontWeight: 800, fontSize: 14, color: NAVY, marginBottom: 8 }}>{label}</div>
+          {callButtons(p)}
         </div>
-        <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.8, marginBottom: 6 }}>
-          {p.company && <span>🏢 {p.company}</span>}
-          {p.policy_no && <div>証券番号: <b style={{ fontSize: 15, letterSpacing: 0.5 }}>{p.policy_no}</b></div>}
-        </div>
-        {callButtons(p)}
-      </div>
-    );
+      );
+    };
     // 「保険・証券確認」用: 証券番号・満期・証券の控えまで、全部出す形
     const fullRow = p => {
       const pf = files.filter(f => f.policy_id === p.id && !f.hidden_at);
@@ -402,9 +403,6 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
             <div style={card}>
               <div style={{ fontWeight: 800, color: NAVY }}>{isCar ? "📞 車の保険の事故受付(タップで電話)" : "📞 工事保険の事故受付(タップで電話)"}</div>
               {listOf(kindRows(isCar ? "vehicle" : "construction"), quickRow, isCar ? "まだ登録がありません。「🚗 車両」で保険を登録すると、ここに連絡先が出ます。" : "まだ登録がありません。「🏗️ 工事保険」で保険を登録すると、ここに連絡先が出ます。")}
-              {!setupNeeded && !loading && (
-                <button onClick={() => setEmTab("policy")} style={{ ...smallBtn("#EFF6FF", "#1D4ED8"), width: "100%", marginTop: 10, padding: 10 }}>📄 満期・証券の控えを見る →</button>
-              )}
             </div>
 
             {sections.map(sec => (
@@ -429,8 +427,47 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
     );
   };
 
+  // 車1台の詳細(写真・ナンバー・メモ・保険・証券の控え)
+  const renderVehicleDetail = v => {
+    const worst = worstExpiry(v.id);
+    const photo = photoUrls[v.photo_path];
+    return (
+      <div style={{ ...card, padding: 0, overflow: "hidden", opacity: v.hidden_at ? 0.6 : 1 }}>
+        {photo
+          ? <img src={photo} alt={v.name} onClick={() => window.open(photo, "_blank")} style={{ width: "100%", height: 190, objectFit: "cover", display: "block", cursor: "pointer", background: "#E5E7EB" }} />
+          : <div onClick={() => !v.hidden_at && openVehicleModal(v)} style={{ height: 110, background: "#EEF2F7", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", color: "#9CA3AF", fontSize: 12, cursor: "pointer" }}><div style={{ fontSize: 34 }}>🚗</div>写真を追加する</div>}
+        <div style={{ padding: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ fontWeight: 800, fontSize: 17, color: "#1F2937" }}>{v.name}</div>
+            {worst && worst.level !== "ok" && <span style={{ background: worst.bg, color: worst.color, border: `1px solid ${worst.border}`, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 800 }}>保険の満期に注意</span>}
+            {v.hidden_at && <span style={{ fontSize: 11, color: "#6B7280" }}>(非表示)</span>}
+          </div>
+          <div style={{ display: "inline-block", marginTop: 8, border: "2px solid #1F2937", borderRadius: 8, padding: "3px 14px", fontWeight: 800, fontSize: 18, letterSpacing: 1.5, color: "#1F2937", background: "#fff" }}>{v.plate || "ナンバー未登録"}</div>
+          {v.user_note && <div style={{ fontSize: 12, color: "#6B7280", marginTop: 8, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>📝 {v.user_note}</div>}
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            {v.hidden_at
+              ? <button onClick={() => setHidden("vehicle", v.id, false)} style={smallBtn("#F0FDF4", "#166534")}>元に戻す</button>
+              : <>
+                <button onClick={() => openVehicleModal(v)} style={smallBtn("#F3F4F6", "#374151")}>✏️ 車の情報を編集</button>
+                <button onClick={() => askHide("vehicle", v.id, v.name)} style={smallBtn("#FFF7ED", "#9A3412")}>🙈 非表示</button>
+              </>}
+          </div>
+          {policiesOf(v.id).map(p => policyCard(p))}
+          {!v.hidden_at && <button onClick={() => setPModal(blankPolicy("vehicle", v.id))} style={{ ...smallBtn("#EFF6FF", "#1D4ED8"), width: "100%", marginTop: 12, padding: 10 }}>＋ この車の保険を追加</button>}
+        </div>
+      </div>
+    );
+  };
+
   const renderVehicles = () => {
     if (setupNeeded) return setupNotice;
+    const sel = visibleVehicles.find(v => v.id === vSel) || null;
+    // 同じ車をもう一度タップすると閉じる。開いたら、詳細が見えるところまで画面を動かす
+    const pickVehicle = id => {
+      const next = vSel === id ? null : id;
+      setVSel(next);
+      if (next) setTimeout(() => document.getElementById("vehicle-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    };
     return (
       <>
         <button onClick={() => openVehicleModal(null)} style={{ ...smallBtn("#E07B39"), width: "100%", padding: 12, fontSize: 14, marginBottom: 12 }}>＋ 車を追加</button>
@@ -440,36 +477,32 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
             まだ車が登録されていません
           </div>
         )}
-        {visibleVehicles.map(v => {
-          const worst = worstExpiry(v.id);
-          const photo = photoUrls[v.photo_path];
-          return (
-            <div key={v.id} style={{ ...card, padding: 0, overflow: "hidden", opacity: v.hidden_at ? 0.6 : 1 }}>
-              {photo
-                ? <img src={photo} alt={v.name} onClick={() => window.open(photo, "_blank")} style={{ width: "100%", height: 190, objectFit: "cover", display: "block", cursor: "pointer", background: "#E5E7EB" }} />
-                : <div onClick={() => !v.hidden_at && openVehicleModal(v)} style={{ height: 110, background: "#EEF2F7", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", color: "#9CA3AF", fontSize: 12, cursor: "pointer" }}><div style={{ fontSize: 34 }}>🚗</div>写真を追加する</div>}
-              <div style={{ padding: 14 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <div style={{ fontWeight: 800, fontSize: 17, color: "#1F2937" }}>{v.name}</div>
-                  {worst && worst.level !== "ok" && <span style={{ background: worst.bg, color: worst.color, border: `1px solid ${worst.border}`, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 800 }}>保険の満期に注意</span>}
-                  {v.hidden_at && <span style={{ fontSize: 11, color: "#6B7280" }}>(非表示)</span>}
-                </div>
-                <div style={{ display: "inline-block", marginTop: 8, border: "2px solid #1F2937", borderRadius: 8, padding: "3px 14px", fontWeight: 800, fontSize: 18, letterSpacing: 1.5, color: "#1F2937", background: "#fff" }}>{v.plate || "ナンバー未登録"}</div>
-                {v.user_note && <div style={{ fontSize: 12, color: "#6B7280", marginTop: 8, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>📝 {v.user_note}</div>}
-                <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                  {v.hidden_at
-                    ? <button onClick={() => setHidden("vehicle", v.id, false)} style={smallBtn("#F0FDF4", "#166534")}>元に戻す</button>
-                    : <>
-                      <button onClick={() => openVehicleModal(v)} style={smallBtn("#F3F4F6", "#374151")}>✏️ 車の情報を編集</button>
-                      <button onClick={() => askHide("vehicle", v.id, v.name)} style={smallBtn("#FFF7ED", "#9A3412")}>🙈 非表示</button>
-                    </>}
-                </div>
-                {policiesOf(v.id).map(p => policyCard(p))}
-                {!v.hidden_at && <button onClick={() => setPModal(blankPolicy("vehicle", v.id))} style={{ ...smallBtn("#EFF6FF", "#1D4ED8"), width: "100%", marginTop: 12, padding: 10 }}>＋ この車の保険を追加</button>}
-              </div>
+        {visibleVehicles.length > 0 && (
+          <>
+            <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 8 }}>車をタップすると、写真・ナンバー・保険・証券の控えが出ます</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10, marginBottom: 12 }}>
+              {visibleVehicles.map(v => {
+                const active = v.id === vSel;
+                const worst = worstExpiry(v.id);
+                const photo = photoUrls[v.photo_path];
+                return (
+                  <button key={v.id} onClick={() => pickVehicle(v.id)} style={{ padding: 0, overflow: "hidden", textAlign: "left", cursor: "pointer", minWidth: 0, background: active ? "#EEF4FA" : "#fff", borderRadius: 12, border: active ? `2px solid ${NAVY}` : "2px solid #E5E7EB", opacity: v.hidden_at ? 0.6 : 1 }}>
+                    {photo
+                      ? <img src={photo} alt="" style={{ width: "100%", height: 80, objectFit: "cover", display: "block", background: "#E5E7EB" }} />
+                      : <div style={{ height: 80, background: "#EEF2F7", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34 }}>🚗</div>}
+                    <div style={{ padding: "8px 10px" }}>
+                      <div style={{ fontWeight: 800, fontSize: 14, color: active ? NAVY : "#1F2937", lineHeight: 1.3, wordBreak: "break-word" }}>{v.name}</div>
+                      <div style={{ fontSize: 11, color: "#6B7280", marginTop: 2 }}>{v.plate || "ナンバー未登録"}</div>
+                      {worst && worst.level !== "ok" && <div style={{ display: "inline-block", marginTop: 4, background: worst.bg, color: worst.color, border: `1px solid ${worst.border}`, borderRadius: 6, padding: "1px 6px", fontSize: 10, fontWeight: 800 }}>満期に注意</div>}
+                      {v.hidden_at && <div style={{ fontSize: 10, color: "#6B7280", marginTop: 4 }}>(非表示)</div>}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-          );
-        })}
+          </>
+        )}
+        {sel && <div id="vehicle-detail" style={{ scrollMarginTop: 70 }}>{renderVehicleDetail(sel)}</div>}
       </>
     );
   };
