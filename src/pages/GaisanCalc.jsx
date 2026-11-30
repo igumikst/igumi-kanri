@@ -194,20 +194,21 @@ export default function GaisanCalc({ cust, pp, nav }) {
                     style={{ ...inp, width: 76, textAlign: "center", padding: "8px 6px" }}
                   />
                   <button onClick={() => stepQty(p.key, 1)} style={qtyBtn}>＋</button>
+                  {p.unit && <span style={{ fontSize: 13, color: "#6B7280", fontWeight: 700 }}>{p.unit}</span>}
                   <div style={{ flex: 1 }} />
                 </div>
               </div>
             ))}
             <div style={{ paddingTop: 12 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#374151", marginBottom: 2 }}>
-                <span style={{ fontWeight: 700 }}>小計(税抜・{picked.length}項目)</span><span style={{ fontWeight: 800 }}>{yen(subtotal)}</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>小計(税抜・{picked.length}項目)</span>
+                <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{yen(subtotal)}</span>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280", marginBottom: 4 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280", marginBottom: 2 }}>
                 <span>消費税({TAX_RATE_PERCENT}%)</span><span>{yen(tax)}</span>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 13, fontWeight: 800, color: "#374151" }}>合計(税込)</span>
-                <span style={{ fontSize: 22, fontWeight: 900, color: "#E07B39" }}>{yen(taxIncl)}</span>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280" }}>
+                <span>合計(税込)</span><span style={{ fontWeight: 700 }}>{yen(taxIncl)}</span>
               </div>
             </div>
             <button onClick={copyText}
@@ -264,7 +265,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
                     )}
                   </div>
                   {pickedQty[`db:${it.id}`] && (
-                    <span style={{ fontSize: 11, fontWeight: 800, color: "#2563EB", background: "#DBEAFE", borderRadius: 10, padding: "2px 8px", flexShrink: 0 }}>×{pickedQty[`db:${it.id}`]}</span>
+                    <span style={{ fontSize: 11, fontWeight: 800, color: "#2563EB", background: "#DBEAFE", borderRadius: 10, padding: "2px 8px", flexShrink: 0 }}>×{pickedQty[`db:${it.id}`]}{it.unit}</span>
                   )}
                 </button>
               ))}
