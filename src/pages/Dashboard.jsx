@@ -54,6 +54,9 @@ export default function Dashboard({ pjs, wonQuotes, submittedQuotes, cos, tks, l
       profitConfirmed: !!q.profit_confirmed,
       crewId: q.crew_id || "",
       crewName: (q.crew_id && crewMap[q.crew_id]?.name) || "",
+      // 班別集計の内訳(どの見積の数字か)を出すための表示用。集計には使わない
+      projectName: p?.name || "",
+      title: q.title || "",
     };
   }).filter(q => q.completedOn);
 

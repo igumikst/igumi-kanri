@@ -63,6 +63,26 @@
 .igdash .empty{font-size:12px;color:var(--sub);padding:8px 0}
 .igdash .dtitle{margin:0 0 12px;font-size:16px;font-weight:800;color:var(--navy)}
 
+/* 何月分か・どの日付で集計した数字かを見せる帯と札 */
+.igdash .pbanner{background:var(--card);border-radius:12px;border-left:5px solid var(--orange);padding:12px 16px;margin-bottom:12px}
+.igdash .pbmain{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.igdash .pbmain b{font-size:20px;color:var(--navy)}
+.igdash .pbrange{font-size:13px;color:var(--sub)}
+.igdash .pbnote{margin-top:8px;font-size:12px;color:var(--sub);line-height:1.8}
+.igdash .pbclip{margin-top:6px;font-size:12px;color:#9a3412}
+.igdash .tag{display:inline-block;font-style:normal;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;margin-right:6px;white-space:nowrap;vertical-align:middle}
+.igdash .tag.kan{background:#fdebdc;color:#b4561a}
+.igdash .tag.tai{background:#e0f0ff;color:#0b4f8a}
+.igdash .pbasis{font-size:11px;font-weight:500;color:var(--sub);margin-left:8px}
+.igdash .kbasis{margin-top:6px;line-height:1.7}
+.igdash .kbasis .pbasis{margin-left:0;font-size:10px}
+.igdash tr.crewrow{cursor:pointer}
+.igdash tr.crewrow td.tl{white-space:nowrap}
+.igdash tr.crewrow:hover{background:#f6f9fd}
+.igdash tr.crewdetail > td{background:#f8fafc;padding:4px 8px 10px}
+.igdash table.pt.sub th{cursor:default;font-size:12px}
+.igdash table.pt.sub td{font-size:12px;padding:7px 8px}
+
 @media (max-width: 899px){
   .igdash{padding:12px}
   .igdash .pcgrid4,.igdash .pcgrid4.five{grid-template-columns:1fr 1fr}
