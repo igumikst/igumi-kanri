@@ -6,7 +6,7 @@ import { describeError } from "../lib/errorMessage";
 import {
   INSURANCE_BUCKET, INSURANCE_FILE_MAX_SIZE, INSURANCE_FILE_TYPES, INSURANCE_MANUAL_KEY,
   VEHICLE_POLICY_SUGGESTIONS, CONSTRUCTION_POLICY_SUGGESTIONS, DEFAULT_INSURANCE_MANUAL,
-  expiryInfo, fullDay, telHref, splitTelText, resizeImage, extOfType, fileExt, signedUrlMap, openInsuranceFile,
+  expiryInfo, fullDay, telHref, splitTelText, resizeImage, extOfType, fileExt, signedUrlMap, openInsuranceFile, manualGroupOf,
 } from "../lib/insurance";
 
 const NAVY = "#1A3A5C";
@@ -121,6 +121,7 @@ function PolicyCard({ policy: p, files, busy, onEdit, onHide, onUnhide, onUpload
 
 export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, links, cust, isPC, pp, nav, rpOpen, setRpOpen, finFiles, tmplFiles, fishWeather, tileConf, SB_W, RP_W }) {
   const [tab, setTab] = useState("emergency"); // emergency | vehicles | construction
+  const [emTab, setEmTab] = useState("car"); // 事故のとき: car(車の事故) | work(工事の事故) | policy(保険・証券確認)
   const [vehicles, setVehicles] = useState([]);
   const [policies, setPolicies] = useState([]);
   const [files, setFiles] = useState([]);
@@ -277,13 +278,13 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
   // ===== 事故のときの手順(会社の連絡先・手順) =====
   const openManualModal = () => setMModal({
     contacts: manual.contacts || "",
-    sections: manual.sections.map(s => ({ id: s.id, icon: s.icon || "📌", title: s.title || "", stepsText: (s.steps || []).join("\n") })),
+    sections: manual.sections.map(s => ({ id: s.id, group: manualGroupOf(s), icon: s.icon || "📌", title: s.title || "", stepsText: (s.steps || []).join("\n") })),
   });
   const saveManual = async () => {
     const next = {
       contacts: mModal.contacts.trim(),
       sections: mModal.sections
-        .map(s => ({ id: s.id, icon: s.icon || "📌", title: s.title.trim(), steps: s.stepsText.split("\n").map(x => x.trim()).filter(Boolean) }))
+        .map(s => ({ id: s.id, group: s.group || "both", icon: s.icon || "📌", title: s.title.trim(), steps: s.stepsText.split("\n").map(x => x.trim()).filter(Boolean) }))
         .filter(s => s.title || s.steps.length),
     };
     setBusy("manual");
@@ -307,71 +308,139 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
   );
 
   const renderEmergency = () => {
-    const carRows = contactPolicies.filter(p => p.kind === "vehicle");
-    const workRows = contactPolicies.filter(p => p.kind === "construction");
-    const contactRow = p => {
+    const isPolicy = emTab === "policy";
+    const isCar = emTab === "car";
+    const sections = manual.sections.filter(sec => ["both", isCar ? "car" : "work"].includes(manualGroupOf(sec)));
+    const kindRows = kind => contactPolicies.filter(p => p.kind === kind);
+    // 保険1件の見出し(車の保険は「車の名前(ナンバー) ／ 保険の名前」、工事保険は保険の名前)
+    const policyTitle = p => {
       const v = vehicleMap[p.vehicle_id];
+      return v ? `🚗 ${v.name}${v.plate ? `(${v.plate})` : ""} ／ ${p.title}` : `🏗️ ${p.title}`;
+    };
+    const callButtons = p => (
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <TelButton label="事故受付" phone={p.accident_phone} />
+        {p.agent_phone && <TelButton label={p.agent_name ? `代理店 ${p.agent_name}` : "代理店"} phone={p.agent_phone} color="#475569" />}
+        {!p.accident_phone && <button onClick={() => openPolicyModal(p)} style={{ ...smallBtn("#F3F4F6", "#2563EB"), padding: "4px 10px" }}>登録する →</button>}
+      </div>
+    );
+    // 事故の画面用: すぐ電話できるように、見出し・証券番号・電話ボタンだけの短い形
+    const quickRow = p => (
+      <div key={p.id} style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: 10, marginTop: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
+          <div style={{ fontWeight: 800, fontSize: 14, color: NAVY }}>{policyTitle(p)}</div>
+          <ExpiryBadge expiresOn={p.expires_on} />
+        </div>
+        <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.8, marginBottom: 6 }}>
+          {p.company && <span>🏢 {p.company}</span>}
+          {p.policy_no && <div>証券番号: <b style={{ fontSize: 15, letterSpacing: 0.5 }}>{p.policy_no}</b></div>}
+        </div>
+        {callButtons(p)}
+      </div>
+    );
+    // 「保険・証券確認」用: 証券番号・満期・証券の控えまで、全部出す形
+    const fullRow = p => {
+      const pf = files.filter(f => f.policy_id === p.id && !f.hidden_at);
       return (
         <div key={p.id} style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: 10, marginTop: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
-            <div style={{ fontWeight: 800, fontSize: 13, color: NAVY }}>{v ? `🚗 ${v.name}${v.plate ? `(${v.plate})` : ""} ／ ${p.title}` : `🏗️ ${p.title}`}</div>
+            <div style={{ fontWeight: 800, fontSize: 14, color: NAVY }}>{policyTitle(p)}</div>
             <ExpiryBadge expiresOn={p.expires_on} />
           </div>
-          {p.company && <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 6 }}>🏢 {p.company}{p.policy_no ? ` ／ 証券番号 ${p.policy_no}` : ""}</div>}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <TelButton label="事故受付" phone={p.accident_phone} />
-            {p.agent_phone && <TelButton label={p.agent_name ? `代理店 ${p.agent_name}` : "代理店"} phone={p.agent_phone} color="#475569" />}
-            {!p.accident_phone && <button onClick={() => openPolicyModal(p)} style={{ ...smallBtn("#F3F4F6", "#2563EB"), padding: "4px 10px" }}>登録する →</button>}
+          <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.8, marginBottom: 6 }}>
+            {p.company && <div>🏢 {p.company}</div>}
+            {p.policy_no && <div>証券番号: <b style={{ fontSize: 15, letterSpacing: 0.5 }}>{p.policy_no}</b></div>}
+            {p.expires_on && <div>満期: {fullDay(p.expires_on)}</div>}
+          </div>
+          {callButtons(p)}
+          <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+            {pf.map(f => (
+              <button key={f.id} onClick={() => openInsuranceFile(f.storage_path)} title={f.original_name} style={{ textAlign: "left", background: "#EFF6FF", border: "1px solid #BFDBFE", color: "#1D4ED8", borderRadius: 8, padding: "8px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {/\.pdf$/i.test(f.original_name) ? "📄" : "🖼️"} 証券の控えを開く: {f.original_name}
+              </button>
+            ))}
+            {pf.length === 0 && <div style={{ fontSize: 11, color: "#9CA3AF" }}>証券の控えは、まだ置いてありません({p.kind === "vehicle" ? "「🚗 車両」" : "「🏗️ 工事保険」"}から追加できます)</div>}
           </div>
         </div>
       );
     };
+    // 準備中 / 読み込み中 / 登録なし / 一覧 の出し分け
+    const listOf = (rows, render, emptyText) => {
+      if (setupNeeded) return <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 6 }}>準備中です。</div>;
+      if (loading) return <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 6 }}>読み込み中...</div>;
+      if (rows.length === 0) return <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 6, lineHeight: 1.7 }}>{emptyText}</div>;
+      return rows.map(render);
+    };
+    const pickBtn = (key, icon, title, sub) => (
+      <button key={key} onClick={() => setEmTab(key)} style={{ flex: 1, minWidth: 0, padding: "12px 4px", borderRadius: 12, border: emTab === key ? `2px solid ${NAVY}` : "2px solid #E5E7EB", background: emTab === key ? NAVY : "#fff", color: emTab === key ? "#fff" : "#1F2937", cursor: "pointer", textAlign: "center" }}>
+        <div style={{ fontSize: 22 }}>{icon}</div>
+        <div style={{ fontWeight: 800, fontSize: 13, marginTop: 2, lineHeight: 1.3 }}>{title}</div>
+        {sub && <div style={{ fontSize: 10, opacity: 0.8, marginTop: 2 }}>{sub}</div>}
+      </button>
+    );
     return (
       <>
         <div style={{ ...card, background: "#FEF2F2", border: "1px solid #FECACA" }}>
           <div style={{ fontWeight: 800, color: "#991B1B", fontSize: 15 }}>🚨 事故が起きたら、まず落ち着いて</div>
-          <div style={{ fontSize: 13, color: "#7F1D1D", marginTop: 4, lineHeight: 1.7 }}>人のけがが最優先。下の手順の順番に動いて、わからなければ会社に電話してね。</div>
+          <div style={{ fontSize: 13, color: "#7F1D1D", marginTop: 4, lineHeight: 1.7 }}>人のけがが最優先。どれか選んで、手順の順番に動いてね。わからなければ会社に電話してね。</div>
         </div>
 
-        <div style={card}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-            <div style={{ fontWeight: 800, color: NAVY }}>🏢 会社の連絡先</div>
-            <button onClick={openManualModal} style={smallBtn("#F3F4F6", "#374151")}>✏️ 編集</button>
-          </div>
-          {manual.contacts
-            ? <TelText text={manual.contacts} style={{ fontSize: 14, lineHeight: 1.9, color: "#1F2937" }} />
-            : <div style={{ fontSize: 13, color: "#9CA3AF", lineHeight: 1.7 }}>まだ書かれていません。✏️から「誰に・何番に電話するか」を書いておこう(書いた電話番号は、タップでかかるようになるよ)。</div>}
+        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+          {pickBtn("car", "🚗", "車の事故", "手順と電話")}
+          {pickBtn("work", "🏗️", "工事の事故", "手順と電話")}
+          {pickBtn("policy", "📄", "保険・証券確認", "番号と控え")}
         </div>
 
-        <div style={card}>
-          <div style={{ fontWeight: 800, color: NAVY }}>📞 保険の連絡先(タップで電話)</div>
-          {setupNeeded ? <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 6 }}>準備中です。</div> : loading ? <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 6 }}>読み込み中...</div> : (
-            contactPolicies.length === 0
-              ? <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 6, lineHeight: 1.7 }}>まだ登録がありません。「🚗 車両」「🏗️ 工事保険」で保険を登録すると、ここに連絡先が出ます。</div>
-              : <>
-                {carRows.length > 0 && <div style={{ fontSize: 11, color: "#6B7280", marginTop: 10 }}>車の保険</div>}
-                {carRows.map(contactRow)}
-                {workRows.length > 0 && <div style={{ fontSize: 11, color: "#6B7280", marginTop: 12 }}>工事保険</div>}
-                {workRows.map(contactRow)}
-              </>
-          )}
-        </div>
+        {isPolicy ? (
+          <>
+            <div style={card}>
+              <div style={{ fontWeight: 800, color: NAVY }}>🚗 車の保険</div>
+              {listOf(kindRows("vehicle"), fullRow, "まだ登録がありません。「🚗 車両」で車と保険を登録すると、ここに出ます。")}
+            </div>
+            <div style={card}>
+              <div style={{ fontWeight: 800, color: NAVY }}>🏗️ 工事保険</div>
+              {listOf(kindRows("construction"), fullRow, "まだ登録がありません。「🏗️ 工事保険」で保険を登録すると、ここに出ます。")}
+            </div>
+            <div style={{ fontSize: 11, color: "#6B7280", lineHeight: 1.6 }}>車や保険の追加・変更、証券の控えの追加は、上の「🚗 車両」「🏗️ 工事保険」からできます。</div>
+          </>
+        ) : (
+          <>
+            <div style={card}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                <div style={{ fontWeight: 800, color: NAVY }}>🏢 会社の連絡先</div>
+                <button onClick={openManualModal} style={smallBtn("#F3F4F6", "#374151")}>✏️ 編集</button>
+              </div>
+              {manual.contacts
+                ? <TelText text={manual.contacts} style={{ fontSize: 14, lineHeight: 1.9, color: "#1F2937" }} />
+                : <div style={{ fontSize: 13, color: "#9CA3AF", lineHeight: 1.7 }}>まだ書かれていません。✏️から「誰に・何番に電話するか」を書いておこう(書いた電話番号は、タップでかかるようになるよ)。</div>}
+            </div>
 
-        {manual.sections.map(sec => (
-          <div key={sec.id} style={card}>
-            <div style={{ fontWeight: 800, color: NAVY, fontSize: 15, borderBottom: "2px solid #E0F2FE", paddingBottom: 8, marginBottom: 10 }}>{sec.icon || "📌"} {sec.title}</div>
-            {(sec.steps || []).map((st, i) => (
-              <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 10 }}>
-                <div style={{ width: 26, height: 26, borderRadius: "50%", background: NAVY, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{i + 1}</div>
-                <TelText text={st} style={{ fontSize: 14, lineHeight: 1.7, color: "#1F2937", paddingTop: 2 }} />
+            <div style={card}>
+              <div style={{ fontWeight: 800, color: NAVY }}>{isCar ? "📞 車の保険の事故受付(タップで電話)" : "📞 工事保険の事故受付(タップで電話)"}</div>
+              {listOf(kindRows(isCar ? "vehicle" : "construction"), quickRow, isCar ? "まだ登録がありません。「🚗 車両」で保険を登録すると、ここに連絡先が出ます。" : "まだ登録がありません。「🏗️ 工事保険」で保険を登録すると、ここに連絡先が出ます。")}
+              {!setupNeeded && !loading && (
+                <button onClick={() => setEmTab("policy")} style={{ ...smallBtn("#EFF6FF", "#1D4ED8"), width: "100%", marginTop: 10, padding: 10 }}>📄 満期・証券の控えを見る →</button>
+              )}
+            </div>
+
+            {sections.map(sec => (
+              <div key={sec.id} style={card}>
+                <div style={{ fontWeight: 800, color: NAVY, fontSize: 15, borderBottom: "2px solid #E0F2FE", paddingBottom: 8, marginBottom: 10 }}>{sec.icon || "📌"} {sec.title}</div>
+                {(sec.steps || []).map((st, i) => (
+                  <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 10 }}>
+                    <div style={{ width: 26, height: 26, borderRadius: "50%", background: NAVY, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{i + 1}</div>
+                    <TelText text={st} style={{ fontSize: 14, lineHeight: 1.7, color: "#1F2937", paddingTop: 2 }} />
+                  </div>
+                ))}
               </div>
             ))}
-          </div>
-        ))}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <div style={{ fontSize: 11, color: "#6B7280", lineHeight: 1.6, flex: 1, minWidth: 200 }}>この手順は基本の雛形です。会社のルールや保険の約款に合わせて、書き換えてください。</div>
-          <button onClick={openManualModal} style={smallBtn("#F3F4F6", "#374151")}>✏️ 手順を編集</button>
-        </div>
+            {sections.length === 0 && <div style={{ ...card, fontSize: 13, color: "#9CA3AF" }}>この事故の手順は、まだありません。✏️から足せます。</div>}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ fontSize: 11, color: "#6B7280", lineHeight: 1.6, flex: 1, minWidth: 200 }}>この手順は基本の雛形です。会社のルールや保険の約款に合わせて、書き換えてください。</div>
+              <button onClick={openManualModal} style={smallBtn("#F3F4F6", "#374151")}>✏️ 手順を編集</button>
+            </div>
+          </>
+        )}
       </>
     );
   };
@@ -533,6 +602,14 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
           {mModal.sections.map((s, i) => (
             <div key={s.id} style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: 10, marginBottom: 12 }}>
               <Inp label="見出し" value={s.title} onChange={e => setMModal(prev => ({ ...prev, sections: prev.sections.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) }))} />
+              <div style={{ marginBottom: 10 }}>
+                <div style={labelStyle}>どの事故のときに出す手順？</div>
+                <select value={s.group} onChange={e => setMModal(prev => ({ ...prev, sections: prev.sections.map((x, j) => (j === i ? { ...x, group: e.target.value } : x)) }))} style={{ ...areaStyle, resize: "none" }}>
+                  <option value="car">🚗 車の事故</option>
+                  <option value="work">🏗️ 工事中の事故</option>
+                  <option value="both">どちらにも出す</option>
+                </select>
+              </div>
               <div style={labelStyle}>手順(1行が1つの手順)</div>
               <textarea rows={7} value={s.stepsText} onChange={e => setMModal(prev => ({ ...prev, sections: prev.sections.map((x, j) => (j === i ? { ...x, stepsText: e.target.value } : x)) }))} style={areaStyle} />
               <div style={{ textAlign: "right", marginTop: 6 }}>
@@ -541,11 +618,11 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
             </div>
           ))}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
-            <button onClick={() => setMModal(prev => ({ ...prev, sections: [...prev.sections, { id: `s${Date.now()}`, icon: "📌", title: "", stepsText: "" }] }))} style={smallBtn("#EFF6FF", "#1D4ED8")}>＋ 手順のまとまりを足す</button>
+            <button onClick={() => setMModal(prev => ({ ...prev, sections: [...prev.sections, { id: `s${Date.now()}`, group: emTab === "work" ? "work" : "car", icon: "📌", title: "", stepsText: "" }] }))} style={smallBtn("#EFF6FF", "#1D4ED8")}>＋ 手順のまとまりを足す</button>
             <button onClick={() => setConf({
               msg: "手順を、最初の雛形に戻します。\n(まだ保存はされません。「保存する」を押すまで、いまの手順は残ります)",
               okLabel: "雛形に戻す", okColor: "#E07B39",
-              onOk: () => { setConf(null); setMModal(prev => ({ ...prev, sections: DEFAULT_INSURANCE_MANUAL.sections.map(s => ({ id: s.id, icon: s.icon, title: s.title, stepsText: s.steps.join("\n") })) })); },
+              onOk: () => { setConf(null); setMModal(prev => ({ ...prev, sections: DEFAULT_INSURANCE_MANUAL.sections.map(s => ({ id: s.id, group: s.group, icon: s.icon, title: s.title, stepsText: s.steps.join("\n") })) })); },
             })} style={smallBtn("#F3F4F6", "#374151")}>雛形に戻す</button>
           </div>
         </Modal>
