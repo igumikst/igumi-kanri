@@ -168,6 +168,19 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
     setRenameForm(null);
   };
 
+  // グループを削除する。中に項目が残っているときは、先に移すよう促して止める(迷子の項目を作らないため)
+  const deleteGroup = async () => {
+    const g = priceGroups.find(x => x.id === groupFilter);
+    if (!g) return;
+    const itemsIn = priceItems.filter(i => i.price_group_id === groupFilter);
+    if (itemsIn.length) { alert(`このグループには${itemsIn.length}件の項目が残っています。\n先に項目を別のグループへ移してから、削除してください（各項目の📁で移動できます）`); return; }
+    if (!window.confirm(`グループ「${g.name}」を削除します。よろしいですか？`)) return;
+    const { error } = await supabase.from("price_groups").delete().eq("id", groupFilter);
+    if (error) { alert(describeError(error, "グループの削除")); return; }
+    setPriceGroups(prev => prev.filter(x => x.id !== groupFilter));
+    setGroupFilter("");
+  };
+
   const groupsForAdd = priceGroups.filter(g => g.price_set_id === activeSetId);
 
   const openAdd = () => { setAddForm({ groupId: groupsForAdd[0]?.id || "", name: "", spec: "", unit: "", note: "", salePrice: "", costPrice: "" }); setAddOpen(true); };
@@ -299,6 +312,10 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
                 {groupFilter && (
                   <button onClick={() => { const g = priceGroups.find(x => x.id === groupFilter); setRenameForm({ id: groupFilter, name: g?.name || "" }); }}
                     style={{ padding: "7px 10px", borderRadius: 8, border: "1.5px solid #E5E7EB", background: "#fff", fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: "#374151" }}>✏️ 名変更</button>
+                )}
+                {groupFilter && (
+                  <button onClick={deleteGroup}
+                    style={{ padding: "7px 10px", borderRadius: 8, border: "1.5px solid #FCA5A5", background: "#fff", fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: "#DC2626" }}>🗑 グループ削除</button>
                 )}
                 <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#374151", whiteSpace: "nowrap", cursor: "pointer" }}>
                   <input type="checkbox" checked={onlyUnconfirmed} onChange={e => setOnlyUnconfirmed(e.target.checked)} />
