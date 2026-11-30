@@ -70,11 +70,13 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const feeOf = useMemo(() => sections.map((s) => s.items.find((it) => norm(it.name).includes(FEE_MARK)) || null), [sections]);
   const itemCount = allItems.length;
 
+  // 工事費(漏水配管修繕工事費)は一覧に出さない。材料を選んだら自動でつくので、タップは不要
+  const isFee = (it) => norm(it.name).includes(FEE_MARK);
   // 検索中は全グループ横断で探し、検索していないときは選んだタブの項目を出す
   const shown = useMemo(() => {
     const k = norm(q);
-    if (k) return allItems.filter((it) => (norm(it.name) + norm(it.spec)).includes(k));
-    return sections[tab]?.items || [];
+    if (k) return allItems.filter((it) => !isFee(it) && (norm(it.name) + norm(it.spec)).includes(k));
+    return (sections[tab]?.items || []).filter((it) => !isFee(it));
   }, [q, allItems, sections, tab]);
 
   const pickedQty = useMemo(() => {
