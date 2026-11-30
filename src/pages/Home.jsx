@@ -674,10 +674,10 @@ export default function Home({ pjs, submittedQuotes, wonQuotes, cos, tks, links,
         ]}
       />
       <FeatureCard
-        icon="💰" title="概算費用計算" desc="Coming Soon(準備中です)" bg="#f3f4f6" accent="#9ca3af"
-        onCardClick={() => {}}
+        icon="💰" title="概算費用計算" desc="調査見積の単価から、その場で概算を出します" bg="#fdf6e7" accent="#D97706"
+        onCardClick={() => nav("gaisan")}
         pills={[
-          <span key="o" style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af" }}>🚧 Coming Soon</span>,
+          <Pill key="o" onClick={() => nav("gaisan")}>💰 概算を出す</Pill>,
         ]}
       />
       <FeatureCard
