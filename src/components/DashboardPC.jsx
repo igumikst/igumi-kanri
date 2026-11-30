@@ -103,8 +103,9 @@ function Basis({ kind, info, compact = false }) {
   return (
     <span className="pbasis">
       <i className={`tag ${kind}`}>{kind === "kan" ? "完工日基準" : "対応日基準"}</i>
-      {info.title}
-      {!compact && info.range ? `(${info.range})` : ""}
+      {/* スマホでは場所をとらないよう、月の名前・期間の文字はCSSで隠せるように分けておく */}
+      <span className="pbt">{info.title}</span>
+      {!compact && info.range ? <span className="pbr">({info.range})</span> : null}
     </span>
   );
 }
@@ -258,6 +259,7 @@ export default function DashboardPC({
   const [branch, setBranch] = useState("");
   const [sort, setSort] = useState({ key: "amt", dir: "desc" });
   const [openCrew, setOpenCrew] = useState("");
+  const [showBasis, setShowBasis] = useState(false); // スマホで「基準の見方」の説明を開くか
   // いま見ている期間(表示用)。画面の上の帯・各カード・各表の札に使う
   const pinfo = useMemo(() => periodInfo(period), [period]);
 
@@ -527,8 +529,11 @@ export default function DashboardPC({
           <span aria-hidden="true">📅</span>
           <b>{pinfo.title}</b>
           <span className="pbrange">{pinfo.range}</span>
+          <button type="button" className="pbtoggle" onClick={() => setShowBasis(v => !v)} aria-expanded={showBasis}>
+            {showBasis ? "▲ 閉じる" : "ℹ️ 基準の見方"}
+          </button>
         </div>
-        <div className="pbnote">
+        <div className={`pbnote${showBasis ? " show" : ""}`}>
           <div><i className="tag kan">完工日基準</i>売上合計・粗利合計・粗利率・完工件数・班別集計 … 工事が終わった日(完工日)が、この期間の見積</div>
           <div><i className="tag tai">対応日基準</i>案件数・推移・案件の状況・状態別・価格帯・担当者別・大型工事 … 問い合わせに対応した日(対応日。無ければ登録日)が、この期間の案件</div>
         </div>
@@ -623,9 +628,21 @@ export default function DashboardPC({
 
       <div className="pcrow panel">
         <h3>担当者別集計<Basis kind="tai" info={pinfo} /></h3>
-        <div className="note">売上合計・粗利合計は、案件に登録されている金額の合計です。受注率は、発注済み(完工日基準) ÷ (発注済み + 未発注のみ(対応日基準))で出しています。</div>
+        <div className="note">売上合計・粗利合計は、案件に登録された金額の合計。受注率は、発注済み(完工日基準) ÷ (発注済み + 未発注のみ(対応日基準))。</div>
+        {/* スマホでは表の見出しが隠れて並べ替えできないので、代わりの選択肢を出す */}
+        <label className="msort">並び順
+          <select value={sort.key} onChange={e => setSort({ key: e.target.value, dir: ["clientName", "name"].includes(e.target.value) ? "asc" : "desc" })}>
+            <option value="amt">売上合計</option>
+            <option value="gp">粗利合計</option>
+            <option value="count">案件数</option>
+            <option value="gpRate">粗利率</option>
+            <option value="orderRate">受注率</option>
+            <option value="name">担当者</option>
+            <option value="clientName">取引先</option>
+          </select>
+        </label>
         <div className="scroll">
-          <table className="pt">
+          <table className="pt cardable reps">
             <thead>
               <tr>
                 <th className="tl" onClick={() => toggleSort("clientName")}>取引先{mark("clientName")}</th>
@@ -640,13 +657,13 @@ export default function DashboardPC({
             <tbody>
               {sortedReps.map(g => (
                 <tr key={g.key}>
-                  <td className="tl">{g.clientName}</td>
-                  <td className="tl">{g.name}</td>
-                  <td>{g.count}件</td>
-                  <td style={{ color: "#e07b39", fontWeight: 700 }}>{fmt(g.amt)}</td>
-                  <td style={{ color: "#059669", fontWeight: 700 }}>{fmt(g.gp)}</td>
-                  <td>{pctLabel(g.gpRate)}</td>
-                  <td>{pctLabel(g.orderRate)}</td>
+                  <td className="tl" data-label="取引先">{g.clientName}</td>
+                  <td className="tl" data-label="担当者">{g.name}</td>
+                  <td data-label="案件数">{g.count}件</td>
+                  <td data-label="売上合計" style={{ color: "#e07b39", fontWeight: 700 }}>{fmt(g.amt)}</td>
+                  <td data-label="粗利合計" style={{ color: "#059669", fontWeight: 700 }}>{fmt(g.gp)}</td>
+                  <td data-label="粗利率">{pctLabel(g.gpRate)}</td>
+                  <td data-label="受注率">{pctLabel(g.orderRate)}</td>
                 </tr>
               ))}
               {sortedReps.length === 0 && (
@@ -659,9 +676,9 @@ export default function DashboardPC({
 
       <div className="pcrow panel">
         <h3>班別集計<Basis kind="kan" info={pinfo} /></h3>
-        <div className="note">{pinfo.range} に完工した見積を、班ごとに集めた数字です。「完工日」の列は、その班の見積で一番早い完工日〜一番遅い完工日。班の行を押すと、中の見積(内訳)が開きます。粗利は「粗利が確定した見積」だけの合計で、まだ確定していない見積は「未確定件数・未確定売上」に出ます。</div>
+        <div className="note">{pinfo.range} に完工した見積を班ごとに集計。完工日は、その班で一番早い日〜一番遅い日。班を押すと、中の見積(内訳)が開きます。粗利は確定した見積だけの合計で、確定前は「未確定」に出ます。</div>
         <div className="scroll">
-          <table className="pt">
+          <table className="pt cardable crews">
             <thead>
               <tr>
                 <th className="tl">班</th>
@@ -680,19 +697,19 @@ export default function DashboardPC({
                 return (
                   <Fragment key={g.key}>
                     <tr className="crewrow" onClick={() => setOpenCrew(open ? "" : g.key)} title="押すと、中の見積が開きます">
-                      <td className="tl">{open ? "▼" : "▶"} {g.name}</td>
-                      <td style={{ whiteSpace: "nowrap" }}>{g.rangeText}</td>
-                      <td>{g.count}件</td>
-                      <td style={{ color: "#e07b39", fontWeight: 700 }}>{fmt(g.sell)}</td>
-                      <td style={{ color: "#059669", fontWeight: 700 }}>{fmt(g.gp)}</td>
-                      <td>{pctLabel(g.gpRate)}</td>
-                      <td>{g.unconfirmedCount}件</td>
-                      <td>{fmt(g.unconfirmedSell)}</td>
+                      <td className="tl" data-label="班">{open ? "▼" : "▶"} {g.name}</td>
+                      <td data-label="完工日">{g.rangeText}</td>
+                      <td data-label="件数">{g.count}件</td>
+                      <td data-label="売上合計" style={{ color: "#e07b39", fontWeight: 700 }}>{fmt(g.sell)}</td>
+                      <td data-label="確定済み粗利" style={{ color: "#059669", fontWeight: 700 }}>{fmt(g.gp)}</td>
+                      <td data-label="粗利率(確定分)">{pctLabel(g.gpRate)}</td>
+                      <td data-label="未確定件数">{g.unconfirmedCount}件</td>
+                      <td data-label="未確定売上">{fmt(g.unconfirmedSell)}</td>
                     </tr>
                     {open && (
                       <tr className="crewdetail">
                         <td colSpan={8}>
-                          <table className="pt sub">
+                          <table className="pt cardable sub">
                             <thead>
                               <tr>
                                 <th className="tl">完工日</th>
@@ -705,11 +722,11 @@ export default function DashboardPC({
                             <tbody>
                               {g.quotes.map(q => (
                                 <tr key={q.id}>
-                                  <td className="tl" style={{ whiteSpace: "nowrap" }}>{dayText(q.completedOn)}</td>
-                                  <td className="tl">{q.projectName || "—"}</td>
-                                  <td className="tl">{q.title || "—"}</td>
-                                  <td>{fmt(q.sell)}</td>
-                                  <td style={q.profitConfirmed ? { color: "#059669", fontWeight: 700 } : { color: "#9a3412" }}>{q.profitConfirmed ? fmt(q.gp) : "未確定"}</td>
+                                  <td className="tl" data-label="完工日">{dayText(q.completedOn)}</td>
+                                  <td className="tl" data-label="案件名">{q.projectName || "—"}</td>
+                                  <td className="tl" data-label="見積名">{q.title || "—"}</td>
+                                  <td data-label="売上">{fmt(q.sell)}</td>
+                                  <td data-label="粗利" style={q.profitConfirmed ? { color: "#059669", fontWeight: 700 } : { color: "#9a3412" }}>{q.profitConfirmed ? fmt(q.gp) : "未確定"}</td>
                                 </tr>
                               ))}
                             </tbody>
