@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { Hdr, Inp, Modal, Confirm } from "../components/UI";
+import { Hdr, Modal, Confirm } from "../components/UI";
 import { PCSidebar, PCRightPanel, FloatLauncher } from "../components/Layout";
 import { describeError } from "../lib/errorMessage";
 import {
@@ -12,8 +12,33 @@ import {
 const NAVY = "#1A3A5C";
 const card = { background: "#fff", borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: "0 1px 4px rgba(0,0,0,0.08)" };
 const smallBtn = (bg, color = "#fff") => ({ background: bg, color, border: "none", borderRadius: 8, padding: "7px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" });
-const areaStyle = { width: "100%", padding: "8px 10px", borderRadius: 8, border: "1.5px solid #E5E7EB", fontSize: 13, background: "#FAFAFA", boxSizing: "border-box", outline: "none", color: "#1F2937", fontFamily: "inherit", resize: "vertical" };
+const areaStyle = { width: "100%", padding: "8px 10px", borderRadius: 8, border: "1.5px solid #E5E7EB", fontSize: 16, background: "#FAFAFA", boxSizing: "border-box", outline: "none", color: "#1F2937", fontFamily: "inherit", resize: "vertical" };
 const labelStyle = { fontSize: 11, color: "#6B7280", marginBottom: 3 };
+// 1行の入力欄。文字は16px(iPhoneの自動ズームを防ぐ)、幅は枠からはみ出さない
+const fieldStyle = { ...areaStyle, minWidth: 0, maxWidth: "100%", resize: "none" };
+function Field({ label, ...p }) {
+  return (
+    <div style={{ marginBottom: 10, minWidth: 0 }}>
+      {label && <div style={labelStyle}>{label}</div>}
+      <input {...p} style={fieldStyle} />
+    </div>
+  );
+}
+// 書いた長さに合わせて、高さが伸びるメモ欄(中でスクロールしないで、全部見える)
+function AutoTextarea({ value, minRows = 2, ...p }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [value]);
+  return <textarea ref={ref} rows={minRows} value={value} {...p} style={{ ...areaStyle, overflow: "hidden", resize: "none" }} />;
+}
+// 編集画面の中身が、横にはみ出したり、横にドラッグで動いたりしないようにする枠
+function Guard({ children }) {
+  return <div style={{ maxWidth: "100%", overflowX: "hidden", touchAction: "pan-y" }}>{children}</div>;
+}
 
 // 満期が近い・過ぎている保険に付ける札(遠い間は何も出さない)
 function ExpiryBadge({ expiresOn }) {
@@ -445,9 +470,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
     const photo = photoUrls[v.photo_path];
     return (
       <div style={{ ...card, padding: 0, overflow: "hidden", opacity: v.hidden_at ? 0.6 : 1 }}>
-        {photo
-          ? <img src={photo} alt={v.name} onClick={() => window.open(photo, "_blank")} style={{ width: "100%", height: 190, objectFit: "cover", display: "block", cursor: "pointer", background: "#E5E7EB" }} />
-          : <div onClick={() => !v.hidden_at && openVehicleModal(v)} style={{ height: 110, background: "#EEF2F7", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", color: "#9CA3AF", fontSize: 12, cursor: "pointer" }}><div style={{ fontSize: 34 }}>🚗</div>写真を追加する</div>}
+        {photo && <img src={photo} alt={v.name} onClick={() => window.open(photo, "_blank")} style={{ width: "100%", height: 190, objectFit: "cover", display: "block", cursor: "pointer", background: "#E5E7EB" }} />}
         <div style={{ padding: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <div style={{ fontWeight: 800, fontSize: 17, color: "#1F2937" }}>{v.name}</div>
@@ -455,7 +478,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
             {v.hidden_at && <span style={{ fontSize: 11, color: "#6B7280" }}>(非表示)</span>}
           </div>
           <div style={{ display: "inline-block", marginTop: 8, border: "2px solid #1F2937", borderRadius: 8, padding: "3px 14px", fontWeight: 800, fontSize: 18, letterSpacing: 1.5, color: "#1F2937", background: "#fff" }}>{v.plate || "ナンバー未登録"}</div>
-          {v.user_note && <div style={{ fontSize: 12, color: "#6B7280", marginTop: 8, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>📝 {v.user_note}</div>}
+          {v.user_note && <div style={{ fontSize: 14, color: "#1F2937", marginTop: 10, whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: 1.6 }}>👤 {v.user_note}</div>}
           <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
             {v.hidden_at
               ? <button onClick={() => setHidden("vehicle", v.id, false)} style={smallBtn("#F0FDF4", "#166534")}>元に戻す</button>
@@ -474,12 +497,8 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
   const renderVehicles = () => {
     if (setupNeeded) return setupNotice;
     const sel = visibleVehicles.find(v => v.id === vSel) || null;
-    // 同じ車をもう一度タップすると閉じる。開いたら、詳細が見えるところまで画面を動かす
-    const pickVehicle = id => {
-      const next = vSel === id ? null : id;
-      setVSel(next);
-      if (next) setTimeout(() => document.getElementById("vehicle-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-    };
+    // 同じ車をもう一度タップすると閉じる(画面は勝手に動かさない)
+    const pickVehicle = id => setVSel(vSel === id ? null : id);
     return (
       <>
         <button onClick={() => openVehicleModal(null)} style={{ ...smallBtn("#E07B39"), width: "100%", padding: 12, fontSize: 14, marginBottom: 12 }}>＋ 車を追加</button>
@@ -505,6 +524,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
                     <div style={{ padding: "8px 10px" }}>
                       <div style={{ fontWeight: 800, fontSize: 14, color: active ? NAVY : "#1F2937", lineHeight: 1.3, wordBreak: "break-word" }}>{v.name}</div>
                       <div style={{ fontSize: 11, color: "#6B7280", marginTop: 2 }}>{v.plate || "ナンバー未登録"}</div>
+                      {v.user_note && <div style={{ fontSize: 11, color: "#374151", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>👤 {v.user_note.split("\n")[0]}</div>}
                       {worst && worst.level !== "ok" && <div style={{ display: "inline-block", marginTop: 4, background: worst.bg, color: worst.color, border: `1px solid ${worst.border}`, borderRadius: 6, padding: "1px 6px", fontSize: 10, fontWeight: 800 }}>満期に注意</div>}
                       {v.hidden_at && <div style={{ fontSize: 10, color: "#6B7280", marginTop: 4 }}>(非表示)</div>}
                     </div>
@@ -514,7 +534,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
             </div>
           </>
         )}
-        {sel && <div id="vehicle-detail" style={{ scrollMarginTop: 70 }}>{renderVehicleDetail(sel)}</div>}
+        {sel && renderVehicleDetail(sel)}
       </>
     );
   };
@@ -576,11 +596,12 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
 
       {vModal && (
         <Modal title={vModal.id ? "車の情報を編集" : "車を追加"} onClose={() => setVModal(null)} onSave={busy === "vehicle" ? undefined : saveVehicle}>
-          <Inp label="車の名前・車種(必須)" placeholder="例: ハイエース 1号車" value={vModal.name} onChange={set(setVModal, "name")} />
-          <Inp label="ナンバー" placeholder="例: 多摩 400 あ 12-34" value={vModal.plate} onChange={set(setVModal, "plate")} />
+          <Guard>
+          <Field label="車の名前・車種(必須)" placeholder="例: ハイエース 1号車" value={vModal.name} onChange={set(setVModal, "name")} />
+          <Field label="ナンバー" placeholder="例: 多摩 400 あ 12-34" value={vModal.plate} onChange={set(setVModal, "plate")} />
           <div style={{ marginBottom: 10 }}>
-            <div style={labelStyle}>主に使う人・置き場所などのメモ</div>
-            <textarea rows={2} value={vModal.user_note} onChange={set(setVModal, "user_note")} style={areaStyle} />
+            <div style={labelStyle}>👤 乗っている人・メモ(置き場所なども書けるよ)</div>
+            <AutoTextarea minRows={2} placeholder={"例: 山田(主に使う)\n事務所裏に駐車"} value={vModal.user_note} onChange={set(setVModal, "user_note")} />
           </div>
           <div style={{ marginBottom: 14 }}>
             <div style={labelStyle}>車の写真(ナンバーが見えると、見分けやすいよ)</div>
@@ -592,41 +613,45 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
             </label>
           </div>
           {busy === "vehicle" && <div style={{ textAlign: "center", fontSize: 12, color: "#6B7280", marginBottom: 8 }}>保存中...</div>}
+          </Guard>
         </Modal>
       )}
 
       {pModal && (
         <Modal title={pModal.id ? "保険を編集" : pModal.kind === "vehicle" ? `保険を追加(${vehicleMap[pModal.vehicle_id]?.name || "車"})` : "工事保険を追加"} onClose={() => setPModal(null)} onSave={busy === "policy" ? undefined : savePolicy}>
-          <Inp label="保険の名前(必須)" placeholder={pModal.kind === "vehicle" ? "例: 任意保険" : "例: 請負業者賠償責任保険"} value={pModal.title} onChange={set(setPModal, "title")} />
+          <Guard>
+          <Field label="保険の名前(必須)" placeholder={pModal.kind === "vehicle" ? "例: 任意保険" : "例: 請負業者賠償責任保険"} value={pModal.title} onChange={set(setPModal, "title")} />
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "-4px 0 10px" }}>
             {suggestions.map(s => <button key={s} type="button" onClick={() => setPModal(prev => ({ ...prev, title: s }))} style={{ ...smallBtn("#F3F4F6", "#374151"), padding: "4px 10px", fontSize: 11 }}>{s}</button>)}
           </div>
-          <Inp label="保険会社" value={pModal.company} onChange={set(setPModal, "company")} />
-          <Inp label="証券番号" value={pModal.policy_no} onChange={set(setPModal, "policy_no")} />
-          <Inp label="事故受付の電話番号(タップで電話できるようになる)" type="tel" placeholder="例: 0120-000-000" value={pModal.accident_phone} onChange={set(setPModal, "accident_phone")} />
-          <Inp label="代理店・担当者の名前" value={pModal.agent_name} onChange={set(setPModal, "agent_name")} />
-          <Inp label="代理店・担当者の電話番号" type="tel" value={pModal.agent_phone} onChange={set(setPModal, "agent_phone")} />
+          <Field label="保険会社" value={pModal.company} onChange={set(setPModal, "company")} />
+          <Field label="証券番号" value={pModal.policy_no} onChange={set(setPModal, "policy_no")} />
+          <Field label="事故受付の電話番号(タップで電話できるようになる)" type="tel" placeholder="例: 0120-000-000" value={pModal.accident_phone} onChange={set(setPModal, "accident_phone")} />
+          <Field label="代理店・担当者の名前" value={pModal.agent_name} onChange={set(setPModal, "agent_name")} />
+          <Field label="代理店・担当者の電話番号" type="tel" value={pModal.agent_phone} onChange={set(setPModal, "agent_phone")} />
           <div style={{ display: "flex", gap: 10 }}>
-            <div style={{ flex: 1 }}><Inp label="保険期間の開始日" type="date" value={pModal.starts_on} onChange={set(setPModal, "starts_on")} /></div>
-            <div style={{ flex: 1 }}><Inp label="満期日(近づくと目立つ)" type="date" value={pModal.expires_on} onChange={set(setPModal, "expires_on")} /></div>
+            <div style={{ flex: 1, minWidth: 0 }}><Field label="保険期間の開始日" type="date" value={pModal.starts_on} onChange={set(setPModal, "starts_on")} /></div>
+            <div style={{ flex: 1, minWidth: 0 }}><Field label="満期日(近づくと目立つ)" type="date" value={pModal.expires_on} onChange={set(setPModal, "expires_on")} /></div>
           </div>
           <div style={{ marginBottom: 10 }}>
             <div style={labelStyle}>補償内容のメモ(対人・対物・車両・免責など)</div>
-            <textarea rows={3} value={pModal.coverage_note} onChange={set(setPModal, "coverage_note")} style={areaStyle} />
+            <AutoTextarea minRows={3} value={pModal.coverage_note} onChange={set(setPModal, "coverage_note")} />
           </div>
           <div style={{ marginBottom: 14 }}>
             <div style={labelStyle}>その他のメモ</div>
-            <textarea rows={2} value={pModal.note} onChange={set(setPModal, "note")} style={areaStyle} />
+            <AutoTextarea minRows={2} value={pModal.note} onChange={set(setPModal, "note")} />
           </div>
           {!pModal.id && <div style={{ fontSize: 11, color: "#6B7280", marginBottom: 10 }}>証券の控え(PDF・写真)は、保存したあと、保険のカードから追加できます。</div>}
+          </Guard>
         </Modal>
       )}
 
       {mModal && (
         <Modal title="事故のときの手順を編集" onClose={() => setMModal(null)} onSave={busy === "manual" ? undefined : saveManual}>
+          <Guard>
           {mModal.sections.map((s, i) => (
             <div key={s.id} style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: 10, marginBottom: 12 }}>
-              <Inp label="見出し" value={s.title} onChange={e => setMModal(prev => ({ ...prev, sections: prev.sections.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) }))} />
+              <Field label="見出し" value={s.title} onChange={e => setMModal(prev => ({ ...prev, sections: prev.sections.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) }))} />
               <div style={{ marginBottom: 10 }}>
                 <div style={labelStyle}>どの事故のときに出す手順？</div>
                 <select value={s.group} onChange={e => setMModal(prev => ({ ...prev, sections: prev.sections.map((x, j) => (j === i ? { ...x, group: e.target.value } : x)) }))} style={{ ...areaStyle, resize: "none" }}>
@@ -636,7 +661,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
                 </select>
               </div>
               <div style={labelStyle}>手順(1行が1つの手順)</div>
-              <textarea rows={7} value={s.stepsText} onChange={e => setMModal(prev => ({ ...prev, sections: prev.sections.map((x, j) => (j === i ? { ...x, stepsText: e.target.value } : x)) }))} style={areaStyle} />
+              <AutoTextarea minRows={7} value={s.stepsText} onChange={e => setMModal(prev => ({ ...prev, sections: prev.sections.map((x, j) => (j === i ? { ...x, stepsText: e.target.value } : x)) }))} />
               <div style={{ textAlign: "right", marginTop: 6 }}>
                 <button onClick={() => setMModal(prev => ({ ...prev, sections: prev.sections.filter((_, j) => j !== i) }))} style={{ ...smallBtn("#FFF7ED", "#9A3412"), padding: "4px 10px" }}>この手順のまとまりをはずす</button>
               </div>
@@ -650,6 +675,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
               onOk: () => { setConf(null); setMModal(prev => ({ ...prev, sections: DEFAULT_INSURANCE_MANUAL.sections.map(s => ({ id: s.id, group: s.group, icon: s.icon, title: s.title, stepsText: s.steps.join("\n") })) })); },
             })} style={smallBtn("#F3F4F6", "#374151")}>雛形に戻す</button>
           </div>
+          </Guard>
         </Modal>
       )}
 
