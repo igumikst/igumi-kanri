@@ -5,6 +5,7 @@ import { fmt } from "../lib/constants";
 import { computeAdoptTotals } from "../lib/quoteAdopt";
 import { TAX_RATE_PERCENT, TAX_ROUNDING, roundBy } from "../lib/quoteExport/loadQuoteForExport";
 import { describeError } from "../lib/errorMessage";
+import { quoteDateTail } from "../lib/quoteDates";
 import { quoteCategory, QUOTE_CATEGORIES } from "../lib/quoteCategory";
 
 const HEADER_COLOR = "#1A3A5C";
@@ -82,7 +83,7 @@ export default function WeeklyQuotes({ pjs, cos, cust, isPC, pp, nav, rpOpen, se
       setLoading(true);
       const { data: quotes } = await supabase
         .from("quotes")
-        .select("id,title,project_id,total_amount,gross_profit,status,construction_type,profit_confirmed,created_by,created_at")
+        .select("id,title,project_id,total_amount,gross_profit,status,construction_type,profit_confirmed,created_by,created_at,completed_on")
         .gte("created_at", week.startIso)
         .lt("created_at", week.endIso)
         .order("created_at", { ascending: false })
@@ -233,7 +234,14 @@ export default function WeeklyQuotes({ pjs, cos, cust, isPC, pp, nav, rpOpen, se
                   </div>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, paddingTop: 8, borderTop: "1px solid #F3F4F6", fontSize: 11, color: "#9CA3AF" }}>
-                  <span>{fmtCreated(r.quote.created_at)}作成</span>
+                  <span>
+                    {fmtCreated(r.quote.created_at)}作成
+                    {(() => {
+                      // その後どうなったか(完工済みは完工日と日数、発注前は何日たったか)
+                      const tail = quoteDateTail({ createdAt: r.quote.created_at, completedOn: r.quote.completed_on, status: r.quote.status });
+                      return tail ? <span style={{ color: r.quote.status === "won" ? "#059669" : "#6B7280", fontWeight: 700 }}> {tail}</span> : null;
+                    })()}
+                  </span>
                   {r.quote.created_by ? (
                     <span>👤 {r.quote.created_by}</span>
                   ) : settingAuthorFor === r.quote.id ? (
