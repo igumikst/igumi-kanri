@@ -160,7 +160,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
                       {p.name}
                       {p.manual && <span style={{ fontSize: 10, color: "#D97706", background: "#FEF3C7", borderRadius: 6, padding: "1px 6px", marginLeft: 6, fontWeight: 700 }}>手入力</span>}
                     </div>
-                    <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{p.spec ? `${p.spec}　` : ""}{yen(p.price)}{p.unit ? ` / ${p.unit}` : ""}</div>
+                    <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{p.spec ? `${p.spec}\u3000` : ""}{yen(p.price)}{p.unit ? ` / ${p.unit}` : ""}</div>
                   </div>
                   <button onClick={() => removeItem(p.key)} style={{ border: "none", background: "none", color: "#9CA3AF", fontSize: 16, cursor: "pointer", padding: 4, flexShrink: 0 }}>✕</button>
                 </div>
