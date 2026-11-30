@@ -203,7 +203,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
             ))}
             <div style={{ paddingTop: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>税抜({picked.length}項目・千円切り上げ)</span>
+                <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>税抜({picked.length}項目)</span>
                 <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{yen(subtotal)}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280", marginBottom: 2 }}>
