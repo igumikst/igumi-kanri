@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { fmt, PROJECT_STATS_SINCE } from "../lib/constants";
 import "./DashboardPC.css";
 
@@ -39,6 +39,75 @@ const inPeriod = (registeredAt, period) => {
   }
   return true;
 };
+
+const mdOf = d => `${d.getMonth() + 1}/${d.getDate()}`;
+const ymdOf = d => `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+
+// 今見ている期間を、画面に出す文字にする(集計の中身は変えない。表示だけ)。
+// 集計の対象は PROJECT_STATS_SINCE 以降だけなので、それより前の分は切り詰めて見せる
+const periodInfo = period => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const since = new Date(`${PROJECT_STATS_SINCE}T00:00:00`);
+  const sinceText = ymdOf(since);
+  if (period === "all") {
+    return { title: "全期間", range: `${sinceText}以降すべて`, empty: false, clipNote: "" };
+  }
+  let start;
+  let end;
+  let title;
+  if (period === "thisYear") {
+    start = new Date(y, 0, 1);
+    end = new Date(y, 11, 31);
+    title = `${y}年分`;
+  } else {
+    const base = period === "lastMonth" ? new Date(y, m - 1, 1) : new Date(y, m, 1);
+    start = base;
+    end = new Date(base.getFullYear(), base.getMonth() + 1, 0);
+    title = `${base.getFullYear()}年${base.getMonth() + 1}月分`;
+  }
+  const isMonth = period !== "thisYear";
+  const empty = end < since;
+  const from = start < since ? since : start;
+  const clipped = start < since && !empty;
+  const range = isMonth ? `${mdOf(from)}〜${mdOf(end)}` : `${ymdOf(from)}〜${ymdOf(end)}`;
+  return {
+    title,
+    range,
+    empty,
+    clipNote: empty
+      ? `この期間は、集計の対象(${sinceText}以降)より前なので、データはありません。`
+      : clipped ? `集計の対象は${sinceText}以降の分だけなので、${ymdOf(from)}からの数字になっています。` : "",
+  };
+};
+
+// プルダウンの選択肢に、いつの分かを添える(例: 今月(11月))
+const periodOptionLabel = key => {
+  const now = new Date();
+  if (key === "thisMonth") return `今月(${now.getMonth() + 1}月)`;
+  if (key === "lastMonth") return `先月(${new Date(now.getFullYear(), now.getMonth() - 1, 1).getMonth() + 1}月)`;
+  if (key === "thisYear") return `今年(${now.getFullYear()}年)`;
+  return "全期間";
+};
+
+// 完工日(YYYY-MM-DD)を「11/5」の形にする。今年でなければ年も付ける
+const dayText = s => {
+  const [yy, mm, dd] = String(s || "").split("-").map(Number);
+  if (!yy || !mm || !dd) return "—";
+  return yy === new Date().getFullYear() ? `${mm}/${dd}` : `${yy}/${mm}/${dd}`;
+};
+
+// 数字が「どの日付」で、「いつの分」かを示す小さな札。kan=完工日基準 / tai=対応日基準
+function Basis({ kind, info, compact = false }) {
+  return (
+    <span className="pbasis">
+      <i className={`tag ${kind}`}>{kind === "kan" ? "完工日基準" : "対応日基準"}</i>
+      {info.title}
+      {!compact && info.range ? `(${info.range})` : ""}
+    </span>
+  );
+}
 
 const pctLabel = v => (v == null || Number.isNaN(v) ? "—" : `${v.toFixed(1)}%`);
 
@@ -188,6 +257,9 @@ export default function DashboardPC({
   const [client, setClient] = useState("");
   const [branch, setBranch] = useState("");
   const [sort, setSort] = useState({ key: "amt", dir: "desc" });
+  const [openCrew, setOpenCrew] = useState("");
+  // いま見ている期間(表示用)。画面の上の帯・各カード・各表の札に使う
+  const pinfo = useMemo(() => periodInfo(period), [period]);
 
   const clientOptions = useMemo(() => {
     const map = new Map();
@@ -383,14 +455,22 @@ export default function DashboardPC({
     const groups = new Map();
     completedFilteredQuotes.forEach(q => {
       const key = q.crewId || "__unset__";
-      if (!groups.has(key)) groups.set(key, { key, name: q.crewName || "班未設定", count: 0, sell: 0, confirmedSell: 0, gp: 0, unconfirmedCount: 0, unconfirmedSell: 0 });
+      if (!groups.has(key)) groups.set(key, { key, name: q.crewName || "班未設定", count: 0, sell: 0, confirmedSell: 0, gp: 0, unconfirmedCount: 0, unconfirmedSell: 0, quotes: [] });
       const g = groups.get(key);
+      g.quotes.push(q);
       g.count += 1;
       g.sell += q.sell || 0;
       if (q.profitConfirmed) { g.confirmedSell += q.sell || 0; g.gp += q.gp || 0; }
       else { g.unconfirmedCount += 1; g.unconfirmedSell += q.sell || 0; }
     });
-    const list = [...groups.values()].map(g => ({ ...g, gpRate: g.confirmedSell ? (g.gp / g.confirmedSell) * 100 : null }));
+    // 完工日の最初〜最後(その班の数字が、いつからいつの完工分かを出す)。内訳は完工日の古い順
+    const list = [...groups.values()].map(g => {
+      const quotes = [...g.quotes].sort((a, b) => String(a.completedOn).localeCompare(String(b.completedOn)));
+      const first = quotes[0]?.completedOn;
+      const last = quotes[quotes.length - 1]?.completedOn;
+      const rangeText = !first ? "—" : first === last ? dayText(first) : `${dayText(first)}〜${dayText(last)}`;
+      return { ...g, quotes, rangeText, gpRate: g.confirmedSell ? (g.gp / g.confirmedSell) * 100 : null };
+    });
     const unset = list.filter(g => g.key === "__unset__");
     const named = list.filter(g => g.key !== "__unset__").sort((a, b) => b.sell - a.sell);
     return [...named, ...unset];
@@ -435,28 +515,41 @@ export default function DashboardPC({
             {branchOptions.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         </label>
-        <label>期間（対応日）
+        <label>期間(月)
           <select value={period} onChange={e => setPeriod(e.target.value)}>
-            {PERIODS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+            {PERIODS.map(o => <option key={o.key} value={o.key}>{periodOptionLabel(o.key)}</option>)}
           </select>
         </label>
       </div>
 
+      <div className="pbanner">
+        <div className="pbmain">
+          <span aria-hidden="true">📅</span>
+          <b>{pinfo.title}</b>
+          <span className="pbrange">{pinfo.range}</span>
+        </div>
+        <div className="pbnote">
+          <div><i className="tag kan">完工日基準</i>売上合計・粗利合計・粗利率・完工件数・班別集計 … 工事が終わった日(完工日)が、この期間の見積</div>
+          <div><i className="tag tai">対応日基準</i>案件数・推移・案件の状況・状態別・価格帯・担当者別・大型工事 … 問い合わせに対応した日(対応日。無ければ登録日)が、この期間の案件</div>
+        </div>
+        {pinfo.clipNote && <div className="pbclip">※{pinfo.clipNote}</div>}
+      </div>
+
       <div className="pcgrid4 five">
-        <div className="pckpi"><span>📋</span><small>案件数</small><b style={{ color: "#1a3a5c" }}>{filtered.length}件</b></div>
-        <div className="pckpi"><span>💰</span><small>売上合計</small><b style={{ color: "#e07b39" }}>{fmt(totalAmt)}</b><div style={{ fontSize: 9, color: "#9ca3af", marginTop: 2 }}>完工日基準</div></div>
-        <div className="pckpi"><span>📈</span><small>粗利合計(確定分)</small><b style={{ color: "#059669" }}>{fmt(totalGp)}</b><div style={{ fontSize: 9, color: "#9ca3af", marginTop: 2 }}>完工日基準</div></div>
-        <div className="pckpi"><span>📊</span><small>粗利率(確定分)</small><b style={{ color: "#7c3aed" }}>{pctLabel(gpRate)}</b><div style={{ fontSize: 9, color: "#9ca3af", marginTop: 2 }}>完工日基準</div></div>
-        <div className="pckpi"><span>🏁</span><small>完工件数</small><b style={{ color: "#0891b2" }}>{completedCount}件</b><div style={{ fontSize: 9, color: "#9ca3af", marginTop: 2 }}>完工日基準</div></div>
+        <div className="pckpi"><span>📋</span><small>案件数</small><b style={{ color: "#1a3a5c" }}>{filtered.length}件</b><div className="kbasis"><Basis kind="tai" info={pinfo} compact /></div></div>
+        <div className="pckpi"><span>💰</span><small>売上合計</small><b style={{ color: "#e07b39" }}>{fmt(totalAmt)}</b><div className="kbasis"><Basis kind="kan" info={pinfo} compact /></div></div>
+        <div className="pckpi"><span>📈</span><small>粗利合計(確定分)</small><b style={{ color: "#059669" }}>{fmt(totalGp)}</b><div className="kbasis"><Basis kind="kan" info={pinfo} compact /></div></div>
+        <div className="pckpi"><span>📊</span><small>粗利率(確定分)</small><b style={{ color: "#7c3aed" }}>{pctLabel(gpRate)}</b><div className="kbasis"><Basis kind="kan" info={pinfo} compact /></div></div>
+        <div className="pckpi"><span>🏁</span><small>完工件数</small><b style={{ color: "#0891b2" }}>{completedCount}件</b><div className="kbasis"><Basis kind="kan" info={pinfo} compact /></div></div>
       </div>
 
       <div className="pcrow r2">
         <div className="panel col">
-          <h3>推移</h3>
+          <h3>推移<Basis kind="tai" info={pinfo} compact /></h3>
           {months.length ? <Trend months={months} sell={trend.sell} gp={trend.gp} /> : <div className="empty">該当する案件がありません</div>}
         </div>
         <div className="panel col">
-          <h3>案件の状況</h3>
+          <h3>案件の状況<Basis kind="tai" info={pinfo} compact /></h3>
           <Donut slices={kindSlices} />
           {kindUnsetOnly && <div className="note">工種が案件に未登録のため、内訳はまだ分かれません。</div>}
         </div>
@@ -464,7 +557,7 @@ export default function DashboardPC({
 
       <div className="pcrow r2">
         <div className="panel">
-          <h3>状態別</h3>
+          <h3>状態別<Basis kind="tai" info={pinfo} compact /></h3>
           {statusRows.map(row => {
             const st = TWO_STATE_STYLE[row.status] || { text: "#374151", border: "#94a3b8" };
             return (
@@ -480,7 +573,7 @@ export default function DashboardPC({
           <div className="note">受注率: {pctLabel(winRate)}（発注済み ÷ 発注済み+未発注のみ。発注済みは完工日基準、未発注のみは対応日基準）</div>
         </div>
         <div className="panel">
-          <h3>価格帯</h3>
+          <h3>価格帯<Basis kind="tai" info={pinfo} compact /></h3>
           <div className="bars">
             {bands.map(b => (
               <div key={b.label}>
@@ -495,7 +588,7 @@ export default function DashboardPC({
 
       <div className="pcrow r2">
         <div className="panel">
-          <h3>担当者別</h3>
+          <h3>担当者別<Basis kind="tai" info={pinfo} compact /></h3>
           {ownerBars.length === 0 && <div className="empty">該当する案件がありません</div>}
           {ownerBars.map(o => (
             <div className="orow" key={o.key}>
@@ -512,7 +605,7 @@ export default function DashboardPC({
           ))}
         </div>
         <div className="panel">
-          <h3>大型工事</h3>
+          <h3>大型工事<Basis kind="tai" info={pinfo} compact /></h3>
           {largeJobs.length === 0 && <div className="empty">500万円以上の案件はありません</div>}
           {largeJobs.map((j, i) => {
             const label = j.hasWon ? "発注済み" : "未発注";
@@ -529,7 +622,8 @@ export default function DashboardPC({
       </div>
 
       <div className="pcrow panel">
-        <h3>担当者別集計</h3>
+        <h3>担当者別集計<Basis kind="tai" info={pinfo} /></h3>
+        <div className="note">売上合計・粗利合計は、案件に登録されている金額の合計です。受注率は、発注済み(完工日基準) ÷ (発注済み + 未発注のみ(対応日基準))で出しています。</div>
         <div className="scroll">
           <table className="pt">
             <thead>
@@ -564,12 +658,14 @@ export default function DashboardPC({
       </div>
 
       <div className="pcrow panel">
-        <h3>班別集計</h3>
+        <h3>班別集計<Basis kind="kan" info={pinfo} /></h3>
+        <div className="note">{pinfo.range} に完工した見積を、班ごとに集めた数字です。「完工日」の列は、その班の見積で一番早い完工日〜一番遅い完工日。班の行を押すと、中の見積(内訳)が開きます。粗利は「粗利が確定した見積」だけの合計で、まだ確定していない見積は「未確定件数・未確定売上」に出ます。</div>
         <div className="scroll">
           <table className="pt">
             <thead>
               <tr>
                 <th className="tl">班</th>
+                <th>完工日(いつからいつ)</th>
                 <th>件数</th>
                 <th>売上合計</th>
                 <th>確定済み粗利</th>
@@ -579,19 +675,53 @@ export default function DashboardPC({
               </tr>
             </thead>
             <tbody>
-              {crewGroups.map(g => (
-                <tr key={g.key}>
-                  <td className="tl">{g.name}</td>
-                  <td>{g.count}件</td>
-                  <td style={{ color: "#e07b39", fontWeight: 700 }}>{fmt(g.sell)}</td>
-                  <td style={{ color: "#059669", fontWeight: 700 }}>{fmt(g.gp)}</td>
-                  <td>{pctLabel(g.gpRate)}</td>
-                  <td>{g.unconfirmedCount}件</td>
-                  <td>{fmt(g.unconfirmedSell)}</td>
-                </tr>
-              ))}
+              {crewGroups.map(g => {
+                const open = openCrew === g.key;
+                return (
+                  <Fragment key={g.key}>
+                    <tr className="crewrow" onClick={() => setOpenCrew(open ? "" : g.key)} title="押すと、中の見積が開きます">
+                      <td className="tl">{open ? "▼" : "▶"} {g.name}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>{g.rangeText}</td>
+                      <td>{g.count}件</td>
+                      <td style={{ color: "#e07b39", fontWeight: 700 }}>{fmt(g.sell)}</td>
+                      <td style={{ color: "#059669", fontWeight: 700 }}>{fmt(g.gp)}</td>
+                      <td>{pctLabel(g.gpRate)}</td>
+                      <td>{g.unconfirmedCount}件</td>
+                      <td>{fmt(g.unconfirmedSell)}</td>
+                    </tr>
+                    {open && (
+                      <tr className="crewdetail">
+                        <td colSpan={8}>
+                          <table className="pt sub">
+                            <thead>
+                              <tr>
+                                <th className="tl">完工日</th>
+                                <th className="tl">案件名</th>
+                                <th className="tl">見積名</th>
+                                <th>売上</th>
+                                <th>粗利</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {g.quotes.map(q => (
+                                <tr key={q.id}>
+                                  <td className="tl" style={{ whiteSpace: "nowrap" }}>{dayText(q.completedOn)}</td>
+                                  <td className="tl">{q.projectName || "—"}</td>
+                                  <td className="tl">{q.title || "—"}</td>
+                                  <td>{fmt(q.sell)}</td>
+                                  <td style={q.profitConfirmed ? { color: "#059669", fontWeight: 700 } : { color: "#9a3412" }}>{q.profitConfirmed ? fmt(q.gp) : "未確定"}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
               {crewGroups.length === 0 && (
-                <tr><td className="tl" colSpan={7}>該当する案件がありません</td></tr>
+                <tr><td className="tl" colSpan={8}>該当する案件がありません</td></tr>
               )}
             </tbody>
           </table>
