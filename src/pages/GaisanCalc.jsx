@@ -21,7 +21,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [q, setQ] = useState("");
   const [picked, setPicked] = useState([]);
   const [manual, setManual] = useState({ name: "", price: "" }); // その場だけの手入力(保存しない)
   const [copied, setCopied] = useState(false);
@@ -71,12 +70,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
 
   // 工事費(漏水配管修繕工事費)は一覧に出さない。材料を選んだら自動でつくので、タップは不要
   const isFee = (it) => norm(it.name).includes(FEE_MARK);
-  // 検索中は全グループ横断で探し、検索していないときは選んだタブの項目を出す
-  const shown = useMemo(() => {
-    const k = norm(q);
-    if (k) return allItems.filter((it) => !isFee(it) && (norm(it.name) + norm(it.spec)).includes(k));
-    return (sections[tab]?.items || []).filter((it) => !isFee(it));
-  }, [q, allItems, sections, tab]);
+  // 選んだタブの項目を出す(工事費は裏で合計に入るので一覧には出さない)
+  const shown = useMemo(() => (sections[tab]?.items || []).filter((it) => !isFee(it)), [sections, tab]);
 
   const pickedQty = useMemo(() => {
     const m = {};
@@ -219,8 +214,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
 
         {/* 項目(2種類のタブ+検索) */}
         <div style={card}>
-          <div style={label}>項目をさがす(タップで追加。もう一度タップで数量+1)</div>
-          {sections.length > 1 && !norm(q) && (
+          <div style={label}>項目を選ぶ(タップで追加。もう一度タップで数量+1)</div>
+          {sections.length > 1 && (
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               {sections.map((s, i) => (
                 <button key={s.label + i} onClick={() => setTab(i)}
@@ -232,10 +227,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
               ))}
             </div>
           )}
-          <input
-            value={q} onChange={(e) => setQ(e.target.value)} placeholder="例: 銅変換 / エルボ / フレキ"
-            style={{ ...inp, marginBottom: 10 }}
-          />
           {loading ? (
             <div style={{ textAlign: "center", padding: 24, color: "#9CA3AF", fontSize: 13 }}>読み込み中...</div>
           ) : loadError ? (
@@ -247,7 +238,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
             </div>
           ) : shown.length === 0 ? (
             <div style={{ textAlign: "center", padding: 20, color: "#9CA3AF", fontSize: 13 }}>
-              「{q}」に合う項目が見つかりません。<br />下の「その場だけの手入力」で金額を入れられます
+              このタブに項目がありません。<br />下の「その場だけの手入力」で金額を入れられます
             </div>
           ) : (
             <div style={{ maxHeight: 340, overflowY: "auto" }}>
@@ -256,9 +247,9 @@ export default function GaisanCalc({ cust, pp, nav }) {
                   style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", background: pickedQty[`db:${it.id}`] ? "#EFF6FF" : "#fff", border: "none", borderBottom: "1px solid #F3F4F6", padding: "12px 6px", cursor: "pointer" }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 600, color: "#1F2937", overflowWrap: "anywhere" }}>{it.name}</div>
-                    {(it.spec || it.unit || (norm(q) && sections[it.section])) && (
+                    {(it.spec || it.unit) && (
                       <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 1 }}>
-                        {norm(q) && sections[it.section] ? `[${sections[it.section].label}] ` : ""}{it.spec}{it.unit ? `（${it.unit}）` : ""}
+                        {it.spec}{it.unit ? `（${it.unit}）` : ""}
                       </div>
                     )}
                   </div>
