@@ -4,23 +4,17 @@ import { TAX_RATE_PERCENT, TAX_ROUNDING, roundBy } from "../lib/quoteExport/load
 
 // 概算費用計算(現場用・2026-11-30)
 // お客さんに「だいたいいくら?」と聞かれたとき、現場の人がスマホで、その場で概算を出す画面。
-// 項目と金額は、「単価表」という名前の見積(いちばん新しいもの)の明細だけを使う(虎生の指示 2026-11-30)。
-// 単価表は、見積ソフトで作ったExcelを「見積ファイルから登録」で取り込んで管理する。
-// 値段を変えるときは、直した単価表をもう一度取り込めば、新しいほうが自動で使われる。
-// 「漏水配管修繕工事費」の行で区切って、2種類(タブ)に分ける。区切り行の規格がタブの名前になる。
-// 新しい表は作らない(DBの変更なし)。このページは「読むだけ」で、原価(quote_item_costs)は読まない。
+// 項目と金額は、概算専用のテーブル gaisan_items から読む(虎生の指示 2026-11-30)。
+// このテーブルはアプリからは「読むだけ」: 追加・変更・削除は、クロードが作ったSQLを虎生がSupabaseで実行した
+// ときだけできる(見積や単価表の画面からは、誰も触れない)。グループ(section列)ごとにタブで分けて出す。
 // 単価(項目ごとの金額)は、画面にもコピーする文章にも出さない。見えるのはトータルだけ(虎生の指示 2026-11-30。
 // 単価は社外に知られたくないため。合計の計算には使うので、データとしては読んでいる)。
 // 金額はあくまで概算: 正式な金額は見積書で出す前提(コピーする文章にもその一言を入れる)。
 
 const norm = (s) => (s == null ? "" : String(s)).normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const yen = (n) => "¥" + Math.round(Number(n) || 0).toLocaleString();
-const SECTION_MARK = norm("漏水配管修繕工事費"); // この名前の行から、新しいグループが始まる
-
 export default function GaisanCalc({ cust, pp, nav }) {
   const [sections, setSections] = useState([]); // [{label, items:[{id,name,spec,unit,price,section}]}]
-  const [skipped, setSkipped] = useState([]); // 単価が入っていなくて出せなかった項目名
-  const [sourceTitle, setSourceTitle] = useState("");
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -32,46 +26,28 @@ export default function GaisanCalc({ cust, pp, nav }) {
   useEffect(() => {
     const load = async () => {
       try {
-        const { data: quotes, error: qErr } = await supabase
-          .from("quotes")
-          .select("id,title,created_at")
-          .ilike("title", "%単価表%")
-          .order("created_at", { ascending: false })
-          .limit(1);
-        if (qErr) throw qErr;
-        if (!quotes?.length) { setSections([]); setLoading(false); return; }
-        setSourceTitle(quotes[0].title || "単価表");
-        const { data: lines, error: iErr } = await supabase
-          .from("quote_items")
-          .select("name,spec,unit,sale_price,sort_order")
-          .eq("quote_id", quotes[0].id)
+        const { data, error } = await supabase
+          .from("gaisan_items")
+          .select("id,section,name,spec,unit,price,sort_order")
+          .eq("is_active", true)
           .order("sort_order");
-        if (iErr) throw iErr;
-        const secs = [];
-        const skippedNames = [];
-        const seen = new Set();
-        let current = null;
-        for (const l of lines || []) {
-          let name = (l.name || "").trim();
-          let spec = (l.spec || "").trim();
-          const price = Math.round(Number(l.sale_price));
-          if (norm(name) === SECTION_MARK) {
-            // 区切り行: 新しいグループを始める。この行自体も、工事費として項目に入れる
-            current = { label: spec || `工事${secs.length + 1}`, items: [] };
-            secs.push(current);
-          }
-          // 「同材料費」は見積の書き方の都合なので、材料の名前(規格)を項目名にする
-          if ((name === "同材料費" || name === "材料費") && spec) { name = spec; spec = ""; }
-          if (!name) continue;
-          if (!Number.isFinite(price) || price <= 0) { if (norm(name) !== SECTION_MARK) skippedNames.push(name); continue; }
-          const key = norm(name) + "|" + norm(spec);
-          if (seen.has(key)) continue;
-          seen.add(key);
-          if (!current) { current = { label: "その他", items: [] }; secs.push(current); }
-          current.items.push({ id: key, name, spec, unit: (l.unit || "").trim(), price, section: secs.length - 1 });
+        if (error) {
+          // テーブルがまだ無い(SQL未実行)ときは、「未登録」の案内を出す
+          if (error.code === "42P01") { setSections([]); setLoading(false); return; }
+          throw error;
         }
-        setSections(secs.filter((s) => s.items.length));
-        setSkipped(skippedNames);
+        const secs = [];
+        const byLabel = new Map();
+        for (const r of data || []) {
+          const name = (r.name || "").trim();
+          const price = Math.round(Number(r.price));
+          if (!name || !Number.isFinite(price) || price < 0) continue;
+          const lbl = (r.section || "").trim() || "その他";
+          if (!byLabel.has(lbl)) { byLabel.set(lbl, { label: lbl, items: [], idx: secs.length }); secs.push(byLabel.get(lbl)); }
+          const sec = byLabel.get(lbl);
+          sec.items.push({ id: r.id, name, spec: (r.spec || "").trim(), unit: (r.unit || "").trim(), price, section: sec.idx });
+        }
+        setSections(secs);
       } catch (e) {
         console.warn("概算費用計算の読み込みエラー:", e?.message);
         setLoadError(true);
@@ -243,7 +219,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
           ) : itemCount === 0 ? (
             <div style={{ textAlign: "center", padding: "24px 12px", color: "#9CA3AF", fontSize: 13 }}>
               <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
-              「単価表」という名前の見積が、まだ登録されていません。<br />「見積ファイルから登録」で、単価表のExcelを取り込むと、ここに並びます
+              単価表が、まだ登録されていません。<br />登録は、虎生がクロード経由(Supabase)で行います
             </div>
           ) : shown.length === 0 ? (
             <div style={{ textAlign: "center", padding: 20, color: "#9CA3AF", fontSize: 13 }}>
@@ -271,8 +247,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
           )}
           {!loading && !loadError && itemCount > 0 && (
             <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 8 }}>
-              単価は、見積「{sourceTitle}」(いちばん新しい単価表)から自動で取っています({itemCount}項目)
-              {skipped.length > 0 && <><br />単価が入っていないため出せない項目: {skipped.join("、")}</>}
+              単価表の項目({itemCount}件)。追加・変更は、虎生がクロード経由で行います
             </div>
           )}
         </div>
