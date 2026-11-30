@@ -639,6 +639,9 @@ export default function Home({ pjs, submittedQuotes, wonQuotes, cos, tks, links,
     </div>
   );
 
+  // ノート見積作成のカードは、一旦非表示(2026-11-30 虎生の指示)。コードは残してあるので、戻すときは true にする
+  const SHOW_NOTE_QUOTE_CARD = false;
+
   const NewHomePage = () => (
     <div style={{ padding: "16px 16px 30px" }}>
       <FeatureCard
@@ -666,18 +669,27 @@ export default function Home({ pjs, submittedQuotes, wonQuotes, cos, tks, links,
           <Pill key="r" onClick={() => openAiAssist("review", "estimate")}>🛡️ AIレビュー</Pill>,
         ]}
       />
-      <FeatureCard
-        icon="📝" title="ノート見積作成" desc="現調ノートを貼ると、見積の下書きを作ります(AI)" bg="#fdf1e7" accent="#E07B39"
-        onCardClick={() => nav("noteQuote")}
-        pills={[
-          <Pill key="n" onClick={() => nav("noteQuote")}>📋 ノートを貼る</Pill>,
-        ]}
-      />
+      {SHOW_NOTE_QUOTE_CARD && (
+        <FeatureCard
+          icon="📝" title="ノート見積作成" desc="現調ノートを貼ると、見積の下書きを作ります(AI)" bg="#fdf1e7" accent="#E07B39"
+          onCardClick={() => nav("noteQuote")}
+          pills={[
+            <Pill key="n" onClick={() => nav("noteQuote")}>📋 ノートを貼る</Pill>,
+          ]}
+        />
+      )}
       <FeatureCard
         icon="💰" title="概算費用計算" desc="単価表から項目を選んで、その場で概算を出します" bg="#fdf6e7" accent="#D97706"
         onCardClick={() => nav("gaisan")}
         pills={[
           <Pill key="o" onClick={() => nav("gaisan")}>💰 概算を出す</Pill>,
+        ]}
+      />
+      <FeatureCard
+        icon="🛡️" title="保険・車両" desc="事故のときの連絡先・保険証券の控え・車の情報" bg="#e6f4f7" accent="#0E7490"
+        onCardClick={() => nav("insurance")}
+        pills={[
+          <Pill key="i" onClick={() => nav("insurance")}>🚨 事故のときはこちら</Pill>,
         ]}
       />
       <FeatureCard
