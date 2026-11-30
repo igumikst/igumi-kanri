@@ -34,6 +34,9 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
   const [bulkForm, setBulkForm] = useState({ groupId: "", newGroup: "", text: "" });
   const [bulkBusy, setBulkBusy] = useState(false);
 
+  // グループ名の変更(概算のタブ名にもなる)
+  const [renameForm, setRenameForm] = useState(null); // {id, name} または null
+
   useEffect(() => {
     (async () => {
       const [setsRes, groupsRes, itemsRes, costsRes] = await Promise.all([
@@ -124,6 +127,15 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
     setGaisanIds(next);
     const { error } = await supabase.from("home_settings").upsert({ id: "gaisan_items", value: { ids: [...next] }, updated_at: new Date().toISOString() });
     if (error) { alert(describeError(error, "概算の設定の保存")); setGaisanIds(gaisanIds); }
+  };
+
+  const saveRename = async () => {
+    const name = (renameForm?.name || "").trim();
+    if (!name) { alert("グループ名を入れてください"); return; }
+    const { error } = await supabase.from("price_groups").update({ name }).eq("id", renameForm.id);
+    if (error) { alert(describeError(error, "グループ名の変更")); return; }
+    setPriceGroups(prev => prev.map(g => g.id === renameForm.id ? { ...g, name } : g));
+    setRenameForm(null);
   };
 
   const groupsForAdd = priceGroups.filter(g => g.price_set_id === activeSetId);
@@ -254,6 +266,10 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
                   <option value="">グループ: すべて</option>
                   {groupsForCategory.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
+                {groupFilter && (
+                  <button onClick={() => { const g = priceGroups.find(x => x.id === groupFilter); setRenameForm({ id: groupFilter, name: g?.name || "" }); }}
+                    style={{ padding: "7px 10px", borderRadius: 8, border: "1.5px solid #E5E7EB", background: "#fff", fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: "#374151" }}>✏️ 名変更</button>
+                )}
                 <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#374151", whiteSpace: "nowrap", cursor: "pointer" }}>
                   <input type="checkbox" checked={onlyUnconfirmed} onChange={e => setOnlyUnconfirmed(e.target.checked)} />
                   原価未確認のみ表示
@@ -371,6 +387,12 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
               style={{ width: "100%", padding: "10px 12px", borderRadius: 8, border: "1.5px solid #E5E7EB", fontSize: 13, boxSizing: "border-box", color: "#1F2937", fontFamily: "monospace", resize: "vertical" }} />
             <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 4 }}>区切りは、スペース・タブ・カンマのどれでもOK。ExcelやLINEからそのまま貼れます</div>
           </div>
+        </Modal>
+      )}
+
+      {renameForm && (
+        <Modal title="グループ名を変更" onClose={() => setRenameForm(null)} onSave={saveRename}>
+          <Inp label="グループ名(概算費用計算のタブ名にもなります)" value={renameForm.name} onChange={e => setRenameForm({ ...renameForm, name: e.target.value })} />
         </Modal>
       )}
     </div>

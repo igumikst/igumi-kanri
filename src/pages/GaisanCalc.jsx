@@ -121,7 +121,9 @@ export default function GaisanCalc({ cust, pp, nav }) {
   });
 
   const lineTotal = (p) => Math.round((Number(p.price) || 0) * (Number(p.qty) || 0));
-  const subtotal = picked.reduce((s, p) => s + lineTotal(p), 0);
+  const rawSubtotal = picked.reduce((s, p) => s + lineTotal(p), 0);
+  // 税抜の合計は、千円単位に切り上げる(虎生の指示 2026-11-30)。例: 23,100 → 24,000
+  const subtotal = rawSubtotal > 0 ? Math.ceil(rawSubtotal / 1000) * 1000 : 0;
   // 消費税は見積書と同じ決まり(10%・1円未満切り捨て)で計算して、ズレを無くす
   const tax = roundBy(TAX_ROUNDING, (subtotal * TAX_RATE_PERCENT) / 100);
   const taxIncl = subtotal + tax;
@@ -132,9 +134,9 @@ export default function GaisanCalc({ cust, pp, nav }) {
     const text = [
       "【概算のご案内】",
       ...lines,
-      `小計(税抜) ${yen(subtotal)}`,
+      `税抜 ${yen(subtotal)}`,
       `消費税(${TAX_RATE_PERCENT}%) ${yen(tax)}`,
-      `合計(税込) ${yen(taxIncl)}`,
+      `税込 ${yen(taxIncl)}`,
       "※概算です。正式な金額は見積書でご案内します",
     ].join("\n");
     const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1800); };
@@ -201,7 +203,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
             ))}
             <div style={{ paddingTop: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>小計(税抜・{picked.length}項目)</span>
+                <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>税抜({picked.length}項目・千円切り上げ)</span>
                 <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{yen(subtotal)}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280", marginBottom: 2 }}>
@@ -285,6 +287,9 @@ export default function GaisanCalc({ cust, pp, nav }) {
             <input value={manual.name} onChange={(e) => setManual((m) => ({ ...m, name: e.target.value }))} placeholder="項目の名前" style={{ ...inp, flex: 1 }} />
             <input value={manual.price} onChange={(e) => setManual((m) => ({ ...m, price: e.target.value }))} placeholder="金額" type="number" inputMode="numeric" min="0" style={{ ...inp, width: 96 }} />
             <button onClick={addManual} style={{ padding: "0 16px", borderRadius: 8, border: "none", background: "#E07B39", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", flexShrink: 0 }}>追加</button>
+          </div>
+          <div style={{ fontSize: 11, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 8, fontWeight: 700 }}>
+            💡 単価表にないものは、購入時の価格を1.5かけて計算してください
           </div>
         </div>
       </div>
