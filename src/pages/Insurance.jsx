@@ -6,7 +6,7 @@ import { describeError } from "../lib/errorMessage";
 import {
   INSURANCE_BUCKET, INSURANCE_FILE_MAX_SIZE, INSURANCE_FILE_TYPES, INSURANCE_MANUAL_KEY,
   VEHICLE_POLICY_SUGGESTIONS, CONSTRUCTION_POLICY_SUGGESTIONS, DEFAULT_INSURANCE_MANUAL,
-  expiryInfo, fullDay, telHref, splitTelText, resizeImage, extOfType, fileExt, signedUrlMap, openInsuranceFile, manualGroupOf,
+  expiryInfo, fullDay, telHref, splitTelText, resizeImage, extOfType, fileExt, signedUrlMap, openInsuranceFile, manualGroupOf, agentLogoOf,
 } from "../lib/insurance";
 
 const NAVY = "#1A3A5C";
@@ -38,6 +38,13 @@ function AutoTextarea({ value, minRows = 2, ...p }) {
 // 編集画面の中身が、横にはみ出したり、横にドラッグで動いたりしないようにする枠
 function Guard({ children }) {
   return <div style={{ maxWidth: "100%", overflowX: "hidden", touchAction: "pan-y" }}>{children}</div>;
+}
+
+// 代理店のロゴ(登録した代理店の名前に合うロゴがあるときだけ出す。なければ何も出さない)
+function AgentLogo({ name, style }) {
+  const logo = agentLogoOf(name);
+  if (!logo) return null;
+  return <img src={logo.src} alt={logo.alt} width={640} height={200} style={{ display: "block", width: "100%", maxWidth: 360, height: "auto", borderRadius: 10, ...style }} />;
 }
 
 // 満期が近い・過ぎている保険に付ける札(遠い間は何も出さない)
@@ -92,6 +99,7 @@ function PolicyCard({ policy: p, files, busy, onEdit, onHide, onUnhide, onUpload
           <div>保険期間: {p.starts_on ? fullDay(p.starts_on) : "—"} 〜 <b>{p.expires_on ? fullDay(p.expires_on) : "—"}</b>{p.expires_on ? "(満期)" : ""}</div>
         )}
       </div>
+      <AgentLogo name={p.agent_name} style={{ marginTop: 8 }} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "8px 0" }}>
         <TelButton label="事故受付" phone={p.accident_phone} />
         {(p.agent_name || p.agent_phone) && (
@@ -392,13 +400,13 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
         {!p.accident_phone && <button onClick={() => openPolicyModal(p)} style={{ ...smallBtn("#F3F4F6", "#2563EB"), padding: "4px 10px" }}>登録する →</button>}
       </div>
     );
-    // 事故の画面用: 電話ボタンだけ。同じ保険会社・代理店の電話は、車ごとに並べず「事故受付」と「代理店」の1組にまとめる。
-    // 電話が違うものが混ざるときだけ、保険会社の名前で分けて出す
+    // 事故の画面用: 保険会社の名前と電話ボタンだけ。同じ保険会社・代理店の電話は、車ごとに並べず「事故受付」と「代理店」の1組にまとめる。
+    // 保険会社の名前は、1組だけでも必ず出す(どこの保険の電話か、すぐ分かるように)。代理店にロゴがあれば、それも出す
     const quickList = rows => {
       const groups = [];
       for (const p of rows) {
         if (!p.accident_phone && !p.agent_phone) continue;
-        const key = [p.accident_phone || "", p.agent_name || "", p.agent_phone || ""].join("|");
+        const key = [p.company || "", p.accident_phone || "", p.agent_name || "", p.agent_phone || ""].join("|");
         if (!groups.some(g => g.key === key)) groups.push({ key, p });
       }
       if (groups.length === 0) {
@@ -411,7 +419,8 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
       }
       return groups.map(({ key, p }) => (
         <div key={key} style={{ marginTop: 10 }}>
-          {groups.length > 1 && <div style={{ fontSize: 12, fontWeight: 800, color: "#475569", marginBottom: 6 }}>🏢 {p.company || p.title}</div>}
+          {(p.company || groups.length > 1) && <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 6, lineHeight: 1.4 }}>🏢 {p.company || p.title}</div>}
+          <AgentLogo name={p.agent_name} style={{ marginBottom: 8 }} />
           {callButtons(p)}
         </div>
       ));
@@ -430,6 +439,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
             {p.policy_no && <div>証券番号: <b style={{ fontSize: 15, letterSpacing: 0.5 }}>{p.policy_no}</b></div>}
             {p.expires_on && <div>満期: {fullDay(p.expires_on)}</div>}
           </div>
+          <AgentLogo name={p.agent_name} style={{ maxWidth: 280, marginBottom: 8 }} />
           {callButtons(p)}
           <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
             {pf.map(f => (

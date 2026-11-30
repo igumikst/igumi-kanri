@@ -8,6 +8,17 @@ export const INSURANCE_FILE_MAX_SIZE = 30 * 1024 * 1024;
 // 事故のときの手順マニュアルを入れる home_settings の id(SQLは不要)
 export const INSURANCE_MANUAL_KEY = "insurance_manual";
 
+// 代理店のロゴ(画像は public/agents/ に置く)。代理店の名前に match の文字が入っていれば、その画像を出す。
+// 増やすときは、public/agents/ に画像を置いて、ここに1行足す
+export const AGENT_LOGOS = [
+  { match: /buddy|バディ/i, src: "/agents/buddy.jpg", alt: "株式会社BUDDY" },
+];
+// 全角の「ＢＵＤＤＹ」などでも見つかるように、半角にそろえて探す
+export const agentLogoOf = name => {
+  const s = String(name || "").normalize("NFKC");
+  return AGENT_LOGOS.find(l => l.match.test(s)) || null;
+};
+
 // 保険の名前の入力を楽にするための候補(押すと入る。自由に書き換えられる)
 export const VEHICLE_POLICY_SUGGESTIONS = ["任意保険(自動車保険)", "自賠責保険"];
 export const CONSTRUCTION_POLICY_SUGGESTIONS = ["請負業者賠償責任保険", "建設工事保険", "生産物賠償責任保険(PL)"];
