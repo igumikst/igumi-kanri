@@ -275,14 +275,13 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
     onOk: async () => { setConf(null); await setHidden(type, id, true); },
   });
 
-  // ===== 事故のときの手順(会社の連絡先・手順) =====
+  // ===== 事故のときの手順 =====
   const openManualModal = () => setMModal({
-    contacts: manual.contacts || "",
     sections: manual.sections.map(s => ({ id: s.id, group: manualGroupOf(s), icon: s.icon || "📌", title: s.title || "", stepsText: (s.steps || []).join("\n") })),
   });
   const saveManual = async () => {
     const next = {
-      contacts: mModal.contacts.trim(),
+      contacts: manual.contacts || "", // 画面には出さなくなったが、前に保存した内容は消さずに残す
       sections: mModal.sections
         .map(s => ({ id: s.id, group: s.group || "both", icon: s.icon || "📌", title: s.title.trim(), steps: s.stepsText.split("\n").map(x => x.trim()).filter(Boolean) }))
         .filter(s => s.title || s.steps.length),
@@ -380,11 +379,6 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
     );
     return (
       <>
-        <div style={{ ...card, background: "#FEF2F2", border: "1px solid #FECACA" }}>
-          <div style={{ fontWeight: 800, color: "#991B1B", fontSize: 15 }}>🚨 事故が起きたら、まず落ち着いて</div>
-          <div style={{ fontSize: 13, color: "#7F1D1D", marginTop: 4, lineHeight: 1.7 }}>人のけがが最優先。どれか選んで、手順の順番に動いてね。わからなければ会社に電話してね。</div>
-        </div>
-
         <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
           {pickBtn("car", "🚗", "車の事故", "手順と電話")}
           {pickBtn("work", "🏗️", "工事の事故", "手順と電話")}
@@ -405,16 +399,6 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
           </>
         ) : (
           <>
-            <div style={card}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-                <div style={{ fontWeight: 800, color: NAVY }}>🏢 会社の連絡先</div>
-                <button onClick={openManualModal} style={smallBtn("#F3F4F6", "#374151")}>✏️ 編集</button>
-              </div>
-              {manual.contacts
-                ? <TelText text={manual.contacts} style={{ fontSize: 14, lineHeight: 1.9, color: "#1F2937" }} />
-                : <div style={{ fontSize: 13, color: "#9CA3AF", lineHeight: 1.7 }}>まだ書かれていません。✏️から「誰に・何番に電話するか」を書いておこう(書いた電話番号は、タップでかかるようになるよ)。</div>}
-            </div>
-
             <div style={card}>
               <div style={{ fontWeight: 800, color: NAVY }}>{isCar ? "📞 車の保険の事故受付(タップで電話)" : "📞 工事保険の事故受付(タップで電話)"}</div>
               {listOf(kindRows(isCar ? "vehicle" : "construction"), quickRow, isCar ? "まだ登録がありません。「🚗 車両」で保険を登録すると、ここに連絡先が出ます。" : "まだ登録がありません。「🏗️ 工事保険」で保険を登録すると、ここに連絡先が出ます。")}
@@ -595,10 +579,6 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
 
       {mModal && (
         <Modal title="事故のときの手順を編集" onClose={() => setMModal(null)} onSave={busy === "manual" ? undefined : saveManual}>
-          <div style={{ marginBottom: 14 }}>
-            <div style={labelStyle}>会社の連絡先(誰に・何番に電話するか。電話番号はタップでかかるようになる)</div>
-            <textarea rows={4} value={mModal.contacts} onChange={e => setMModal(prev => ({ ...prev, contacts: e.target.value }))} placeholder={"例:\n事務所(平日)  042-000-0000\n現場の責任者  山田  090-0000-0000"} style={areaStyle} />
-          </div>
           {mModal.sections.map((s, i) => (
             <div key={s.id} style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: 10, marginBottom: 12 }}>
               <Inp label="見出し" value={s.title} onChange={e => setMModal(prev => ({ ...prev, sections: prev.sections.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) }))} />
