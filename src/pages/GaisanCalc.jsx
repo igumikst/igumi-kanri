@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { supabase } from "../lib/supabase";
 import { TAX_RATE_PERCENT, TAX_ROUNDING, roundBy } from "../lib/quoteExport/loadQuoteForExport";
 
@@ -25,7 +25,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const [picked, setPicked] = useState([]);
   const [manual, setManual] = useState({ name: "", price: "" }); // その場だけの手入力(保存しない)
   const [copied, setCopied] = useState(false);
-  const dismissedFees = useRef(new Set()); // 手で消した工事費は、自動で追加し直さない
 
   useEffect(() => {
     const load = async () => {
@@ -90,16 +89,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
       const key = `db:${it.id}`;
       const i = prev.findIndex((p) => p.key === key);
       if (i >= 0) return prev.map((p, idx) => (idx === i ? { ...p, qty: (Number(p.qty) || 0) + 1 } : p));
-      let next = [...prev, { key, name: it.name, spec: it.spec, unit: it.unit, price: it.price, qty: 1, manual: false }];
-      // このグループの基本工事費を、自動で1つ追加する(すでにある・手で消した、ときは足さない)
-      const fee = feeOf[it.section];
-      if (fee && fee.id !== it.id) {
-        const feeKey = `db:${fee.id}`;
-        if (!next.some((p) => p.key === feeKey) && !dismissedFees.current.has(feeKey)) {
-          next = [{ key: feeKey, name: fee.name, spec: fee.spec, unit: fee.unit, price: fee.price, qty: 1, manual: false, fee: true }, ...next];
-        }
-      }
-      return next;
+      // section を覚えておく(そのグループの工事費を、合計に自動で足すため)
+      return [...prev, { key, name: it.name, spec: it.spec, unit: it.unit, price: it.price, qty: 1, manual: false, section: it.section }];
     });
   };
 
@@ -115,13 +106,19 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const setQty = (key, v) => setPicked((prev) => prev.map((p) => (p.key === key ? { ...p, qty: v } : p)));
   const stepQty = (key, d) =>
     setPicked((prev) => prev.map((p) => (p.key === key ? { ...p, qty: Math.max(1, (Number(p.qty) || 0) + d) } : p)));
-  const removeItem = (key) => setPicked((prev) => {
-    if (prev.find((p) => p.key === key)?.fee) dismissedFees.current.add(key); // 消した工事費は覚えておく
-    return prev.filter((p) => p.key !== key);
-  });
+  const removeItem = (key) => setPicked((prev) => prev.filter((p) => p.key !== key));
 
   const lineTotal = (p) => Math.round((Number(p.price) || 0) * (Number(p.qty) || 0));
-  const rawSubtotal = picked.reduce((s, p) => s + lineTotal(p), 0);
+  // 工事費(漏水配管修繕工事費)は画面に出さず、裏で合計に足す。
+  // 材料を選んだグループごとに、そのグループの工事費を1つ分だけ加える(虎生の指示 2026-11-30)
+  const feeTotal = useMemo(() => {
+    const secs = new Set();
+    for (const p of picked) if (!p.manual && p.section != null) secs.add(p.section);
+    let t = 0;
+    for (const s of secs) { const fee = feeOf[s]; if (fee) t += Math.round(Number(fee.price) || 0); }
+    return t;
+  }, [picked, feeOf]);
+  const rawSubtotal = picked.reduce((s, p) => s + lineTotal(p), 0) + feeTotal;
   // 税抜の合計は、千円単位に切り上げる(虎生の指示 2026-11-30)。例: 23,100 → 24,000
   const subtotal = rawSubtotal > 0 ? Math.ceil(rawSubtotal / 1000) * 1000 : 0;
   // 消費税は見積書と同じ決まり(10%・1円未満切り捨て)で計算して、ズレを無くす
@@ -182,7 +179,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
                     <div style={{ fontSize: 14, fontWeight: 700, color: "#1F2937", overflowWrap: "anywhere" }}>
                       {p.name}
                       {p.manual && <span style={{ fontSize: 10, color: "#D97706", background: "#FEF3C7", borderRadius: 6, padding: "1px 6px", marginLeft: 6, fontWeight: 700 }}>手入力</span>}
-                      {p.fee && <span style={{ fontSize: 10, color: "#2563EB", background: "#DBEAFE", borderRadius: 6, padding: "1px 6px", marginLeft: 6, fontWeight: 700 }}>自動で追加</span>}
                     </div>
                     {(p.spec || p.unit) && <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{p.spec}{p.unit ? `（${p.unit}）` : ""}</div>}
                   </div>
@@ -203,7 +199,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
             ))}
             <div style={{ paddingTop: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>税抜({picked.length}項目)</span>
+                <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>税抜({picked.length}項目{feeTotal > 0 ? "・工事費込み" : ""})</span>
                 <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{yen(subtotal)}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280", marginBottom: 2 }}>
