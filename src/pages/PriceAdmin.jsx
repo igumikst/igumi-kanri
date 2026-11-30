@@ -129,6 +129,17 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
     if (error) { alert(describeError(error, "概算の設定の保存")); setGaisanIds(gaisanIds); }
   };
 
+  // 項目を別のグループへ移動する(すぐ保存。概算のタブ分けもこれで変わる)
+  const [movingId, setMovingId] = useState(null);
+  const moveItemGroup = async (item, newGroupId) => {
+    if (!newGroupId || newGroupId === item.price_group_id) return;
+    setMovingId(item.id);
+    const { error } = await supabase.from("price_items").update({ price_group_id: newGroupId }).eq("id", item.id);
+    if (error) { alert(describeError(error, "グループの移動")); setMovingId(null); return; }
+    setPriceItems(prev => prev.map(i => i.id === item.id ? { ...i, price_group_id: newGroupId } : i));
+    setMovingId(null);
+  };
+
   const saveRename = async () => {
     const name = (renameForm?.name || "").trim();
     if (!name) { alert("グループ名を入れてください"); return; }
@@ -317,6 +328,10 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
                                 <input value={getVal(item, "unit")} onChange={e => updateEdit(item.id, { unit: e.target.value })} placeholder="単位" style={{ width: 50, padding: "3px 5px", borderRadius: 6, border: "1.5px solid #E5E7EB", fontSize: 11, color: "#6B7280", boxSizing: "border-box" }} />
                                 <input value={getVal(item, "note")} onChange={e => updateEdit(item.id, { note: e.target.value })} placeholder="備考" style={{ flex: 1, padding: "3px 5px", borderRadius: 6, border: "1.5px solid #E5E7EB", fontSize: 11, color: "#6B7280", boxSizing: "border-box" }} />
                               </div>
+                              <select value={item.price_group_id || ""} onChange={e => moveItemGroup(item, e.target.value)} disabled={movingId === item.id}
+                                style={{ width: "100%", marginTop: 2, padding: "3px 5px", borderRadius: 6, border: "1.5px solid #E5E7EB", fontSize: 10, color: "#6B7280", background: "#FAFAFA", boxSizing: "border-box" }} title="この項目のグループ(概算のタブ)">
+                                {groupsForSet.map(g => <option key={g.id} value={g.id}>📁 {g.name}</option>)}
+                              </select>
                             </td>
                             <td style={{ padding: "6px 8px" }}>
                               {item.item_type === "labor_manual" ? <span style={{ fontSize: 11, color: "#9CA3AF" }}>(人工計算)</span> : (
