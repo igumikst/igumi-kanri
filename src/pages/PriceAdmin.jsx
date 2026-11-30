@@ -27,6 +27,11 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
   const [addForm, setAddForm] = useState({ groupId: "", name: "", spec: "", unit: "", note: "", salePrice: "", costPrice: "" });
   const [adding, setAdding] = useState(false);
 
+  // まとめて追加(貼り付けで一気に項目を足す。Supabaseを使わず、画面から倉庫へ直接書き込む)
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkForm, setBulkForm] = useState({ groupId: "", newGroup: "", text: "" });
+  const [bulkBusy, setBulkBusy] = useState(false);
+
   useEffect(() => {
     (async () => {
       const [setsRes, groupsRes, itemsRes, costsRes] = await Promise.all([
@@ -134,6 +139,76 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
     setAddOpen(false);
   };
 
+  // 貼り付けた文字を1行ずつ「名前 売価 原価(任意)」に分解する。
+  // 区切りは タブ / カンマ / 2個以上の空白。名前に1個の空白が入っていてもOK(末尾の数字を金額とみなす)
+  const parseBulkLines = (text) => {
+    const rows = [];
+    const errors = [];
+    text.split(/\r?\n/).forEach((raw, i) => {
+      const line = raw.trim();
+      if (!line) return;
+      const m = line.match(/^(.*?)[\s,\t]+([0-9０-９][0-9０-９,，]*)(?:[\s,\t]+([0-9０-９][0-9０-９,，]*))?$/);
+      if (!m) { errors.push(`${i + 1}行目「${line}」: 名前と金額が読み取れません`); return; }
+      const toNum = s => Number(String(s).replace(/[,，]/g, "").replace(/[０-９]/g, d => "0123456789"["０１２３４５６７８９".indexOf(d)]));
+      const name = m[1].trim();
+      const sale = toNum(m[2]);
+      const cost = m[3] != null ? toNum(m[3]) : null;
+      if (!name) { errors.push(`${i + 1}行目: 名前が空です`); return; }
+      if (!Number.isFinite(sale) || sale < 0) { errors.push(`${i + 1}行目「${line}」: 売価が数字ではありません`); return; }
+      rows.push({ name, sale, cost });
+    });
+    return { rows, errors };
+  };
+
+  const openBulk = () => { setBulkForm({ groupId: groupsForAdd[0]?.id || "", newGroup: "", text: "" }); setBulkOpen(true); };
+
+  const saveBulk = async () => {
+    if (bulkBusy) return;
+    const { rows, errors } = parseBulkLines(bulkForm.text);
+    if (errors.length) { alert("読み取れない行があります:\n" + errors.join("\n")); return; }
+    if (!rows.length) { alert("追加する行がありません。「名前 売価」を1行ずつ入れてください"); return; }
+    setBulkBusy(true);
+
+    // グループを決める。新しいグループ名が入っていれば作る(できないときは、その理由を出して止める)
+    let groupId = bulkForm.groupId;
+    const newGroupName = bulkForm.newGroup.trim();
+    if (newGroupName) {
+      const gSort = Math.max(0, ...priceGroups.filter(g => g.price_set_id === activeSetId).map(g => g.sort_order || 0)) + 1;
+      const { data: gData, error: gErr } = await supabase.from("price_groups")
+        .insert([{ price_set_id: activeSetId, name: newGroupName, category: "", sort_order: gSort }]).select();
+      if (gErr) { alert(describeError(gErr, "グループの作成") + "\n(既存のグループを選んで、もう一度お試しください)"); setBulkBusy(false); return; }
+      setPriceGroups(prev => [...prev, gData[0]]);
+      groupId = gData[0].id;
+    }
+    if (!groupId) { alert("グループを選ぶか、新しいグループ名を入れてください"); setBulkBusy(false); return; }
+
+    let sortOrder = Math.max(0, ...priceItems.filter(i => i.price_group_id === groupId).map(i => i.sort_order || 0));
+    const payload = rows.map(r => ({
+      price_set_id: activeSetId, price_group_id: groupId, name: r.name, spec: "", unit: "", note: "",
+      sale_price: r.sale, item_type: "fixed", is_active: true, sort_order: ++sortOrder,
+    }));
+    const { data: inserted, error } = await supabase.from("price_items").insert(payload).select();
+    if (error) { alert(describeError(error, "まとめて追加")); setBulkBusy(false); return; }
+
+    // 原価が入っていた行だけ、原価も登録する
+    const costRows = inserted.map((it, idx) => ({ it, cost: rows[idx].cost })).filter(x => x.cost != null);
+    if (costRows.length) {
+      await supabase.from("price_item_costs").upsert(
+        costRows.map(x => ({ price_item_id: x.it.id, cost_price: x.cost, cost_confirmed: true })),
+        { onConflict: "price_item_id" }
+      );
+      setPriceCosts(prev => {
+        const next = { ...prev };
+        costRows.forEach(x => { next[x.it.id] = { price_item_id: x.it.id, cost_price: x.cost, cost_confirmed: true }; });
+        return next;
+      });
+    }
+    setPriceItems(prev => [...prev, ...inserted]);
+    setBulkBusy(false);
+    setBulkOpen(false);
+    alert(`${inserted.length}件を追加しました`);
+  };
+
   return (
     <div style={{ fontFamily: "'Hiragino Sans','Yu Gothic',sans-serif", background: "#F0F4F8", minHeight: "100vh", ...pp }}>
       {isPC && (cust.showSidebar !== false) && <PCSidebar cust={cust} tileConf={tileConf} pjs={pjs} cos={cos} pending={pending} page="priceadmin" nav={nav} setModal={() => {}} setEc={() => {}} SB_W={SB_W} submittedQuotes={submittedQuotes} />}
@@ -178,7 +253,10 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
             </div>
 
             <div style={{ fontSize: 11, color: "#9CA3AF", marginBottom: 10 }}>※ 単価表を直しても、すでに作った見積には影響しません(見積の作成時の値をコピーして保存しているため)</div>
-            <button onClick={openAdd} style={{ width: "100%", padding: "10px 0", background: "#fff", color: "#1A3A5C", border: "1.5px dashed #94A3B8", borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: "pointer", marginBottom: 12 }}>＋ 新しい項目を追加</button>
+            <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+              <button onClick={openAdd} style={{ flex: 1, padding: "10px 0", background: "#fff", color: "#1A3A5C", border: "1.5px dashed #94A3B8", borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>＋ 新しい項目を追加</button>
+              <button onClick={openBulk} style={{ flex: 1, padding: "10px 0", background: "#fff", color: "#0D9488", border: "1.5px dashed #0D9488", borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>📋 まとめて追加</button>
+            </div>
 
             <div style={{ background: "#fff", borderRadius: 14, padding: 16, boxShadow: "0 2px 8px rgba(0,0,0,0.07)" }}>
               {filtered.length === 0 ? (
@@ -256,6 +334,26 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
           <Inp label="備考" value={addForm.note} onChange={e => setAddForm({ ...addForm, note: e.target.value })} />
           <Inp label="売価" type="number" value={addForm.salePrice} onChange={e => setAddForm({ ...addForm, salePrice: e.target.value })} />
           <Inp label="原価(任意・入れると確認済みになります)" type="number" value={addForm.costPrice} onChange={e => setAddForm({ ...addForm, costPrice: e.target.value })} />
+        </Modal>
+      )}
+
+      {bulkOpen && (
+        <Modal title="まとめて追加" onClose={() => setBulkOpen(false)} onSave={saveBulk}>
+          <div style={{ marginBottom: 10 }}>
+            <div style={{ fontSize: 11, color: "#6B7280", marginBottom: 3 }}>追加先のグループ</div>
+            <select value={bulkForm.groupId} onChange={e => setBulkForm({ ...bulkForm, groupId: e.target.value })} disabled={!!bulkForm.newGroup.trim()} style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: "1.5px solid #E5E7EB", fontSize: 13, background: bulkForm.newGroup.trim() ? "#F3F4F6" : "#FAFAFA", boxSizing: "border-box", color: "#1F2937" }}>
+              {groupsForAdd.length === 0 && <option value="">(グループがありません)</option>}
+              {groupsForAdd.map(g => <option key={g.id} value={g.id}>{g.category ? `${g.category} / ` : ""}{g.name}</option>)}
+            </select>
+          </div>
+          <Inp label="または、新しいグループを作る(名前を入れると、そちらに追加します)" value={bulkForm.newGroup} onChange={e => setBulkForm({ ...bulkForm, newGroup: e.target.value })} />
+          <div style={{ marginTop: 10 }}>
+            <div style={{ fontSize: 11, color: "#6B7280", marginBottom: 3 }}>項目(1行に1つ。「名前 売価」。原価も入れるなら「名前 売価 原価」)</div>
+            <textarea value={bulkForm.text} onChange={e => setBulkForm({ ...bulkForm, text: e.target.value })} rows={10}
+              placeholder={"13エルボ 1500\n16エルボ 2100\n銅変換継手 2500 1200"}
+              style={{ width: "100%", padding: "10px 12px", borderRadius: 8, border: "1.5px solid #E5E7EB", fontSize: 13, boxSizing: "border-box", color: "#1F2937", fontFamily: "monospace", resize: "vertical" }} />
+            <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 4 }}>区切りは、スペース・タブ・カンマのどれでもOK。ExcelやLINEからそのまま貼れます</div>
+          </div>
         </Modal>
       )}
     </div>
