@@ -325,18 +325,29 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
         {!p.accident_phone && <button onClick={() => openPolicyModal(p)} style={{ ...smallBtn("#F3F4F6", "#2563EB"), padding: "4px 10px" }}>登録する →</button>}
       </div>
     );
-    // 事故の画面用: 電話ボタンだけ。どの車の電話か分かるように、車の名前(とナンバー)だけ付ける。
-    // 同じ車に保険が2件以上あるときだけ、保険の名前も付ける
-    const quickRow = p => {
-      const v = vehicleMap[p.vehicle_id];
-      const multi = !!v && kindRows("vehicle").filter(x => x.vehicle_id === p.vehicle_id).length > 1;
-      const label = v ? `🚗 ${v.name}${v.plate ? `(${v.plate})` : ""}${multi ? ` ／ ${p.title}` : ""}` : `🏗️ ${p.title}`;
-      return (
-        <div key={p.id} style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: 10, marginTop: 8 }}>
-          <div style={{ fontWeight: 800, fontSize: 14, color: NAVY, marginBottom: 8 }}>{label}</div>
+    // 事故の画面用: 電話ボタンだけ。同じ保険会社・代理店の電話は、車ごとに並べず「事故受付」と「代理店」の1組にまとめる。
+    // 電話が違うものが混ざるときだけ、保険会社の名前で分けて出す
+    const quickList = rows => {
+      const groups = [];
+      for (const p of rows) {
+        if (!p.accident_phone && !p.agent_phone) continue;
+        const key = [p.accident_phone || "", p.agent_name || "", p.agent_phone || ""].join("|");
+        if (!groups.some(g => g.key === key)) groups.push({ key, p });
+      }
+      if (groups.length === 0) {
+        return (
+          <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 6, lineHeight: 1.7 }}>
+            事故受付の電話番号が、まだ登録されていません。{" "}
+            <button onClick={() => openPolicyModal(rows[0])} style={{ ...smallBtn("#F3F4F6", "#2563EB"), padding: "4px 10px" }}>登録する →</button>
+          </div>
+        );
+      }
+      return groups.map(({ key, p }) => (
+        <div key={key} style={{ marginTop: 10 }}>
+          {groups.length > 1 && <div style={{ fontSize: 12, fontWeight: 800, color: "#475569", marginBottom: 6 }}>🏢 {p.company || p.title}</div>}
           {callButtons(p)}
         </div>
-      );
+      ));
     };
     // 「保険・証券確認」用: 証券番号・満期・証券の控えまで、全部出す形
     const fullRow = p => {
@@ -365,11 +376,12 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
       );
     };
     // 準備中 / 読み込み中 / 登録なし / 一覧 の出し分け
-    const listOf = (rows, render, emptyText) => {
+    // renderAll を渡したときは、1件ずつではなく、全部まとめて作る(事故の画面の電話)
+    const listOf = (rows, render, emptyText, renderAll) => {
       if (setupNeeded) return <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 6 }}>準備中です。</div>;
       if (loading) return <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 6 }}>読み込み中...</div>;
       if (rows.length === 0) return <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 6, lineHeight: 1.7 }}>{emptyText}</div>;
-      return rows.map(render);
+      return renderAll ? renderAll(rows) : rows.map(render);
     };
     const pickBtn = (key, icon, title, sub) => (
       <button key={key} onClick={() => setEmTab(key)} style={{ flex: 1, minWidth: 0, padding: "12px 4px", borderRadius: 12, border: emTab === key ? `2px solid ${NAVY}` : "2px solid #E5E7EB", background: emTab === key ? NAVY : "#fff", color: emTab === key ? "#fff" : "#1F2937", cursor: "pointer", textAlign: "center" }}>
@@ -402,7 +414,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
           <>
             <div style={card}>
               <div style={{ fontWeight: 800, color: NAVY }}>{isCar ? "📞 車の保険の事故受付(タップで電話)" : "📞 工事保険の事故受付(タップで電話)"}</div>
-              {listOf(kindRows(isCar ? "vehicle" : "construction"), quickRow, isCar ? "まだ登録がありません。「🚗 車両」で保険を登録すると、ここに連絡先が出ます。" : "まだ登録がありません。「🏗️ 工事保険」で保険を登録すると、ここに連絡先が出ます。")}
+              {listOf(kindRows(isCar ? "vehicle" : "construction"), null, isCar ? "まだ登録がありません。「🚗 車両」で保険を登録すると、ここに連絡先が出ます。" : "まだ登録がありません。「🏗️ 工事保険」で保険を登録すると、ここに連絡先が出ます。", quickList)}
             </div>
 
             {sections.map(sec => (
