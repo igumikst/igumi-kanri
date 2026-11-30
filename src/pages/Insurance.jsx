@@ -204,7 +204,27 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
   // ===== 車 =====
   const openVehicleModal = v => setVModal(v
     ? { id: v.id, name: v.name || "", plate: v.plate || "", user_note: v.user_note || "", photo_path: v.photo_path || null, file: null, preview: photoUrls[v.photo_path] || "" }
-    : { id: null, name: "", plate: "", user_note: "", photo_path: null, file: null, preview: "" });
+    : { id: null, name: "", plate: "", user_note: "", photo_path: null, file: null, preview: "", policyFiles: [] });
+
+  // 「車を追加」の画面で、保険証券の控え(PDF・写真)を選ぶ。使えない種類・大きすぎるものは、ここで断る
+  const pickPolicyFiles = list => {
+    const ok = [];
+    const bad = [];
+    for (const f of list) {
+      const ext = fileExt(f.name) || extOfType(f.type);
+      if (!INSURANCE_FILE_TYPES[ext]) bad.push(`${f.name}: PDFか写真(jpg・png・heic)を選んでください`);
+      else if (f.size > INSURANCE_FILE_MAX_SIZE) bad.push(`${f.name}: 30MBを超えています`);
+      else ok.push(f);
+    }
+    if (ok.length) setVModal(prev => ({ ...prev, policyFiles: [...(prev.policyFiles || []), ...ok] }));
+    if (bad.length) alert(`追加できなかったファイルがあります。\n\n${bad.join("\n")}`);
+  };
+  // 選んだファイルを、保存する前に、そのまま開いて確かめる
+  const previewLocalFile = f => {
+    const url = URL.createObjectURL(f);
+    window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+  };
 
   const saveVehicle = async () => {
     const m = vModal;
@@ -230,6 +250,17 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
       setVehicles(prev => (m.id ? prev.map(v => (v.id === id ? { ...v, ...saved } : v)) : [...prev, saved]));
       if (photoPath) { const map = await signedUrlMap([photoPath]); setPhotoUrls(prev => ({ ...prev, ...map })); }
       if (!m.id) setVSel(id); // 新しく足した車は、そのまま開いて見せる
+      // 新しい車に証券の控えを一緒に入れたとき: 保険の入れ物を作って、そこに控えを付ける(中身はあとから入力できる)。
+      // 車はもう保存できているので、ここで失敗しても、画面は閉じて、車のカードから入れ直してもらう
+      const policyFiles = !m.id ? (m.policyFiles || []) : [];
+      if (policyFiles.length) {
+        try {
+          const policy = await addPlaceholderPolicy(id);
+          await uploadPolicyFiles(policy, policyFiles, { keepBusy: true });
+        } catch (e) {
+          alert(`車は保存できました。\nでも、証券の控えの追加でうまくいかなかったところがあります。\n\n${e.message}\n\n車をタップして、保険のカードから追加し直してください。`);
+        }
+      }
       setVModal(null);
     } catch (e) { alert(e.message); }
     setBusy("");
@@ -237,6 +268,16 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
 
   // ===== 保険 =====
   const blankPolicy = (kind, vehicleId) => ({ id: null, kind, vehicle_id: vehicleId || null, title: "", company: "", policy_no: "", accident_phone: "", agent_name: "", agent_phone: "", starts_on: "", expires_on: "", coverage_note: "", note: "" });
+  // 証券の控えは、かならず「保険」にひもづく。車を追加するときに控えだけ先に入れた場合は、
+  // 名前だけの保険(中身は、あとから「✏️ 編集」で入れる)を作って、そこに付ける
+  const addPlaceholderPolicy = async vehicleId => {
+    const row = { id: crypto.randomUUID(), kind: "vehicle", vehicle_id: vehicleId, title: "保険証券(内容はこれから入力)", sort_order: policies.length, updated_at: new Date().toISOString() };
+    const { data, error } = await supabase.from("insurance_policies").insert([row]).select();
+    if (error) throw new Error(describeError(error, "保険の保存"));
+    const saved = data?.[0] || row;
+    setPolicies(prev => [...prev, saved]);
+    return saved;
+  };
   const openPolicyModal = p => setPModal(p
     ? { id: p.id, kind: p.kind, vehicle_id: p.vehicle_id, title: p.title || "", company: p.company || "", policy_no: p.policy_no || "", accident_phone: p.accident_phone || "", agent_name: p.agent_name || "", agent_phone: p.agent_phone || "", starts_on: p.starts_on || "", expires_on: p.expires_on || "", coverage_note: p.coverage_note || "", note: p.note || "" }
     : null);
@@ -266,8 +307,9 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
   };
 
   // 証券の控え(PDF・写真)を追加。まとめて何枚でも選べる
-  const uploadPolicyFiles = async (policy, list) => {
-    setBusy(`file-${policy.id}`);
+  // keepBusy: 「車を追加」の保存の途中から呼ぶとき、保存中の表示を切らないための印
+  const uploadPolicyFiles = async (policy, list, { keepBusy = false } = {}) => {
+    if (!keepBusy) setBusy(`file-${policy.id}`);
     const failed = [];
     for (const f of list) {
       try {
@@ -282,7 +324,7 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
         if (data?.[0]) setFiles(prev => [...prev, data[0]]);
       } catch (e) { failed.push(`${f.name}: ${e.message}`); }
     }
-    setBusy("");
+    if (!keepBusy) setBusy("");
     if (failed.length) alert(`追加できなかったファイルがあります。\n\n${failed.join("\n")}`);
   };
 
@@ -612,7 +654,28 @@ export default function Insurance({ pjs, submittedQuotes, wonQuotes, cos, tks, l
                 onChange={e => { const f = e.target.files?.[0]; if (f) setVModal(prev => ({ ...prev, file: f, preview: URL.createObjectURL(f) })); e.target.value = ""; }} />
             </label>
           </div>
-          {busy === "vehicle" && <div style={{ textAlign: "center", fontSize: 12, color: "#6B7280", marginBottom: 8 }}>保存中...</div>}
+          {!vModal.id && (
+            <div style={{ marginBottom: 14, borderTop: "1px dashed #E5E7EB", paddingTop: 12 }}>
+              <div style={labelStyle}>📄 保険証券の控え(PDF・写真。あとからでもOK)</div>
+              {(vModal.policyFiles || []).map((f, i) => (
+                <div key={`${f.name}-${i}`} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, minWidth: 0 }}>
+                  <button type="button" onClick={() => previewLocalFile(f)} title="タップして中身を確かめる" style={{ flex: 1, minWidth: 0, textAlign: "left", background: "#EFF6FF", border: "1px solid #BFDBFE", color: "#1D4ED8", borderRadius: 8, padding: "7px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {/\.pdf$/i.test(f.name) ? "📄" : "🖼️"} {f.name}
+                  </button>
+                  <button type="button" onClick={() => setVModal(prev => ({ ...prev, policyFiles: prev.policyFiles.filter((_, j) => j !== i) }))} title="この選択をやめる" style={{ background: "#F3F4F6", border: "none", borderRadius: "50%", width: 28, height: 28, cursor: "pointer", fontSize: 13, color: "#6B7280", flexShrink: 0 }}>✕</button>
+                </div>
+              ))}
+              <label style={{ ...smallBtn("#0E7490"), display: "inline-block", opacity: busy === "vehicle" ? 0.5 : 1 }}>
+                ＋ 証券ファイルを選ぶ
+                <input type="file" multiple accept="application/pdf,image/*" disabled={busy === "vehicle"} style={{ display: "none" }}
+                  onChange={e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) pickPolicyFiles(list); }} />
+              </label>
+              <div style={{ fontSize: 11, color: "#6B7280", marginTop: 6, lineHeight: 1.6 }}>
+                選んで保存すると、この車の保険の入れ物も一緒にできて、そこに控えが付きます。保存したあと、車をタップすると、控えをそのまま開いて見られます。中身(保険会社・証券番号・満期など)は、保険のカードの「✏️ 編集」から入れられます。
+              </div>
+            </div>
+          )}
+          {busy === "vehicle" && <div style={{ textAlign: "center", fontSize: 12, color: "#6B7280", marginBottom: 8 }}>{(vModal.policyFiles || []).length ? "保存中...(ファイルが大きいと、少しかかります。閉じずに待ってね)" : "保存中..."}</div>}
           </Guard>
         </Modal>
       )}
