@@ -176,13 +176,18 @@ export default function GaisanCalc({ cust, pp, nav }) {
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <button onClick={() => nav("home")} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", borderRadius: 8, padding: "6px 12px", fontSize: 13, cursor: "pointer", fontWeight: 700 }}>←</button>
           <div style={{ flex: 1 }}>
-            <div style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>💰 概算費用計算</div>
+            <div style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>💰 概算費用計算 <span style={{ fontSize: 11, background: "rgba(255,255,255,0.25)", borderRadius: 6, padding: "2px 7px", fontWeight: 700 }}>🚧作成中</span></div>
             <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, marginTop: 2 }}>単価表から項目を選ぶと、その場で概算が出ます</div>
           </div>
         </div>
       </div>
 
       <div style={{ padding: "16px 16px 40px", maxWidth: 560, margin: "0 auto" }}>
+        {/* 作成中のお知らせ(まだ本番運用しないため) */}
+        <div style={{ background: "#FEF3C7", border: "1.5px solid #FDE68A", borderRadius: 12, padding: "12px 14px", marginBottom: 12, color: "#92400E", fontWeight: 800, fontSize: 13, textAlign: "center" }}>
+          🚧 作成中です。まだ正式な金額には使わないでください
+        </div>
+
         {/* 工事内容の切り替え(調査復旧 / 復旧のみ) */}
         <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
           {MODES.map((m) => (
