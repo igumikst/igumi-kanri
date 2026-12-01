@@ -18,8 +18,8 @@ const yen = (n) => "¥" + Math.round(Number(n) || 0).toLocaleString();
 const FEE_MARK = norm("漏水配管修繕工事費"); // この名前の項目は、グループの基本工事費
 // 2つのモード。survey=調査復旧(これまでの「概算に出す」を引き継ぐ) / restore=復旧のみ
 const MODES = [
-  { key: "survey", label: "調査復旧", settingId: "gaisan_items" },
-  { key: "restore", label: "復旧のみ", settingId: "gaisan_items_restore" },
+  { key: "survey", label: "漏水調査の復旧工事", settingId: "gaisan_items" },
+  { key: "restore", label: "後日の復旧工事", settingId: "gaisan_items_restore" },
 ];
 
 export default function GaisanCalc({ cust, pp, nav }) {
@@ -266,7 +266,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
           ) : itemCount === 0 ? (
             <div style={{ textAlign: "center", padding: "24px 12px", color: "#9CA3AF", fontSize: 13 }}>
               <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
-              「{MODES.find((m) => m.key === mode)?.label}」に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「{mode === "survey" ? "💰調査復旧" : "💰復旧のみ"}」にチェックを入れると、ここに並びます
+              「{MODES.find((m) => m.key === mode)?.label}」に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「{mode === "survey" ? "💰調査時の復旧" : "💰後日の復旧"}」にチェックを入れると、ここに並びます
             </div>
           ) : shown.length === 0 ? (
             <div style={{ textAlign: "center", padding: 20, color: "#9CA3AF", fontSize: 13 }}>

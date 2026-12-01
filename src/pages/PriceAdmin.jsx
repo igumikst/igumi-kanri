@@ -357,8 +357,8 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>売価</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>原価🔒</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>確認済み</th>
-                        <th style={{ padding: "6px 6px", fontSize: 10, color: "#0D9488", textAlign: "center" }} title="チェックした項目が概算費用計算の「調査復旧」に出ます">💰調査<br />復旧</th>
-                        <th style={{ padding: "6px 6px", fontSize: 10, color: "#D97706", textAlign: "center" }} title="チェックした項目が概算費用計算の「復旧のみ」に出ます">💰復旧<br />のみ</th>
+                        <th style={{ padding: "6px 6px", fontSize: 10, color: "#0D9488", textAlign: "center" }} title="チェックした項目が概算費用計算の「漏水調査の復旧工事」に出ます">💰調査時<br />の復旧</th>
+                        <th style={{ padding: "6px 6px", fontSize: 10, color: "#D97706", textAlign: "center" }} title="チェックした項目が概算費用計算の「後日の復旧工事」に出ます">💰後日<br />の復旧</th>
                         <th style={{ padding: "6px 4px", fontSize: 11, color: "#6B7280", textAlign: "center" }}>並び</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280" }}></th>
                       </tr>
