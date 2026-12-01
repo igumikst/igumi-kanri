@@ -14,7 +14,9 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
   const [priceCosts, setPriceCosts] = useState({});
   const [activeSetId, setActiveSetId] = useState("");
   // 概算費用計算に出す項目のID(home_settingsに保存。Supabaseを使わず画面から管理)
+  // 概算に出す項目。2モード: survey=調査復旧(gaisan_items) / restore=復旧のみ(gaisan_items_restore)
   const [gaisanIds, setGaisanIds] = useState(() => new Set());
+  const [gaisanRestoreIds, setGaisanRestoreIds] = useState(() => new Set());
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -49,8 +51,12 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
       if (groupsRes.data) setPriceGroups(groupsRes.data);
       if (itemsRes.data) setPriceItems(itemsRes.data);
       if (costsRes.data) setPriceCosts(Object.fromEntries(costsRes.data.map(c => [c.price_item_id, c])));
-      const { data: gs } = await supabase.from("home_settings").select("value").eq("id", "gaisan_items").maybeSingle();
+      const [{ data: gs }, { data: gsR }] = await Promise.all([
+        supabase.from("home_settings").select("value").eq("id", "gaisan_items").maybeSingle(),
+        supabase.from("home_settings").select("value").eq("id", "gaisan_items_restore").maybeSingle(),
+      ]);
       if (Array.isArray(gs?.value?.ids)) setGaisanIds(new Set(gs.value.ids));
+      if (Array.isArray(gsR?.value?.ids)) setGaisanRestoreIds(new Set(gsR.value.ids));
       setLoaded(true);
     })();
   }, []);
@@ -120,13 +126,18 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
     setHidingId(null);
   };
 
-  // 「概算に出す」チェックの切り替え。すぐ home_settings に保存する(Supabase不要)
-  const toggleGaisan = async (itemId, on) => {
-    const next = new Set(gaisanIds);
+  // 「概算に出す」チェックの切り替え。すぐ home_settings に保存する(Supabase不要)。
+  // mode: "survey"(調査復旧) / "restore"(復旧のみ)
+  const toggleGaisan = async (itemId, on, mode) => {
+    const isRestore = mode === "restore";
+    const cur = isRestore ? gaisanRestoreIds : gaisanIds;
+    const setCur = isRestore ? setGaisanRestoreIds : setGaisanIds;
+    const settingId = isRestore ? "gaisan_items_restore" : "gaisan_items";
+    const next = new Set(cur);
     if (on) next.add(itemId); else next.delete(itemId);
-    setGaisanIds(next);
-    const { error } = await supabase.from("home_settings").upsert({ id: "gaisan_items", value: { ids: [...next] }, updated_at: new Date().toISOString() });
-    if (error) { alert(describeError(error, "概算の設定の保存")); setGaisanIds(gaisanIds); }
+    setCur(next);
+    const { error } = await supabase.from("home_settings").upsert({ id: settingId, value: { ids: [...next] }, updated_at: new Date().toISOString() });
+    if (error) { alert(describeError(error, "概算の設定の保存")); setCur(cur); }
   };
 
   // 項目の並び順を1つ上/下に入れ替える(概算の表示順もこれで変わる)
@@ -346,7 +357,8 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>売価</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>原価🔒</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280", textAlign: "left" }}>確認済み</th>
-                        <th style={{ padding: "6px 8px", fontSize: 11, color: "#0D9488", textAlign: "center" }} title="チェックした項目が「概算費用計算」に出ます">💰概算</th>
+                        <th style={{ padding: "6px 6px", fontSize: 10, color: "#0D9488", textAlign: "center" }} title="チェックした項目が概算費用計算の「調査復旧」に出ます">💰調査<br />復旧</th>
+                        <th style={{ padding: "6px 6px", fontSize: 10, color: "#D97706", textAlign: "center" }} title="チェックした項目が概算費用計算の「復旧のみ」に出ます">💰復旧<br />のみ</th>
                         <th style={{ padding: "6px 4px", fontSize: 11, color: "#6B7280", textAlign: "center" }}>並び</th>
                         <th style={{ padding: "6px 8px", fontSize: 11, color: "#6B7280" }}></th>
                       </tr>
@@ -381,8 +393,11 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
                             <td style={{ padding: "6px 8px" }}>
                               <input type="checkbox" checked={!!confirmed} onChange={e => updateEdit(item.id, { cost_confirmed: e.target.checked })} />
                             </td>
-                            <td style={{ padding: "6px 8px", textAlign: "center" }}>
-                              <input type="checkbox" checked={gaisanIds.has(item.id)} onChange={e => toggleGaisan(item.id, e.target.checked)} style={{ width: 17, height: 17, accentColor: "#0D9488" }} />
+                            <td style={{ padding: "6px 6px", textAlign: "center" }}>
+                              <input type="checkbox" checked={gaisanIds.has(item.id)} onChange={e => toggleGaisan(item.id, e.target.checked, "survey")} style={{ width: 17, height: 17, accentColor: "#0D9488" }} />
+                            </td>
+                            <td style={{ padding: "6px 6px", textAlign: "center" }}>
+                              <input type="checkbox" checked={gaisanRestoreIds.has(item.id)} onChange={e => toggleGaisan(item.id, e.target.checked, "restore")} style={{ width: 17, height: 17, accentColor: "#D97706" }} />
                             </td>
                             <td style={{ padding: "6px 4px", textAlign: "center" }}>
                               <button onClick={() => moveItem(item, -1, filtered)} disabled={reordering} title="上へ" style={{ display: "block", width: 28, height: 24, margin: "0 auto 3px", borderRadius: 6, border: "1px solid #D1D5DB", background: "#fff", cursor: "pointer", fontSize: 12, color: "#374151" }}>▲</button>

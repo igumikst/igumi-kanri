@@ -16,8 +16,15 @@ import { TAX_RATE_PERCENT, TAX_ROUNDING, roundBy } from "../lib/quoteExport/load
 const norm = (s) => (s == null ? "" : String(s)).normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const yen = (n) => "¥" + Math.round(Number(n) || 0).toLocaleString();
 const FEE_MARK = norm("漏水配管修繕工事費"); // この名前の項目は、グループの基本工事費
+// 2つのモード。survey=調査復旧(これまでの「概算に出す」を引き継ぐ) / restore=復旧のみ
+const MODES = [
+  { key: "survey", label: "調査復旧", settingId: "gaisan_items" },
+  { key: "restore", label: "復旧のみ", settingId: "gaisan_items_restore" },
+];
+
 export default function GaisanCalc({ cust, pp, nav }) {
-  const [sections, setSections] = useState([]); // [{label, items:[{id,name,spec,unit,price,section}]}]
+  const [modeData, setModeData] = useState({ survey: [], restore: [] }); // モードごとの sections
+  const [mode, setMode] = useState("survey");
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -28,32 +35,41 @@ export default function GaisanCalc({ cust, pp, nav }) {
   useEffect(() => {
     const load = async () => {
       try {
-        // 1) 「概算に出す」とチェックされた項目のID
-        const { data: gs } = await supabase.from("home_settings").select("value").eq("id", "gaisan_items").maybeSingle();
-        const ids = Array.isArray(gs?.value?.ids) ? gs.value.ids : [];
-        if (!ids.length) { setSections([]); setLoading(false); return; }
-        // 2) その項目(表示中のものだけ)と、タブ名・並び用のグループ
+        // 1) 2つのモードの「概算に出す」項目ID
+        const [{ data: gsS }, { data: gsR }] = await Promise.all([
+          supabase.from("home_settings").select("value").eq("id", "gaisan_items").maybeSingle(),
+          supabase.from("home_settings").select("value").eq("id", "gaisan_items_restore").maybeSingle(),
+        ]);
+        const surveyIds = Array.isArray(gsS?.value?.ids) ? gsS.value.ids : [];
+        const restoreIds = Array.isArray(gsR?.value?.ids) ? gsR.value.ids : [];
+        const allIds = [...new Set([...surveyIds, ...restoreIds])];
+        if (!allIds.length) { setModeData({ survey: [], restore: [] }); setLoading(false); return; }
+        // 2) 対象の項目と、タブ名・並び用のグループ
         const [{ data: items, error: iErr }, { data: groups }] = await Promise.all([
-          supabase.from("price_items").select("id,name,spec,unit,sale_price,price_group_id,is_active,sort_order").in("id", ids).order("sort_order"),
+          supabase.from("price_items").select("id,name,spec,unit,sale_price,price_group_id,is_active,sort_order").in("id", allIds).order("sort_order"),
           supabase.from("price_groups").select("id,name,sort_order"),
         ]);
         if (iErr) throw iErr;
         const gById = Object.fromEntries((groups || []).map((g) => [g.id, g]));
-        // グループごとにまとめる。グループの並び順(sort_order)でタブを並べる。項目も単価表の並び順のまま
-        const byGroup = new Map();
-        for (const r of items || []) {
-          if (r.is_active === false) continue;
-          const name = (r.name || "").trim();
-          const price = Math.round(Number(r.sale_price));
-          if (!name || !Number.isFinite(price) || price < 0) continue;
-          const g = gById[r.price_group_id];
-          const gkey = r.price_group_id || "_";
-          if (!byGroup.has(gkey)) byGroup.set(gkey, { label: (g?.name || "その他").trim(), order: g?.sort_order ?? 9999, items: [] });
-          byGroup.get(gkey).items.push({ id: r.id, name, spec: (r.spec || "").trim(), unit: (r.unit || "").trim(), price });
-        }
-        const secs = [...byGroup.values()].filter((s) => s.items.length).sort((a, b) => a.order - b.order);
-        secs.forEach((s, idx) => { s.idx = idx; s.items.forEach((it) => (it.section = idx)); });
-        setSections(secs);
+        // 指定IDの項目を、グループごとにまとめてタブにする
+        const buildSections = (ids) => {
+          const set = new Set(ids);
+          const byGroup = new Map();
+          for (const r of items || []) {
+            if (r.is_active === false || !set.has(r.id)) continue;
+            const name = (r.name || "").trim();
+            const price = Math.round(Number(r.sale_price));
+            if (!name || !Number.isFinite(price) || price < 0) continue;
+            const g = gById[r.price_group_id];
+            const gkey = r.price_group_id || "_";
+            if (!byGroup.has(gkey)) byGroup.set(gkey, { label: (g?.name || "その他").trim(), order: g?.sort_order ?? 9999, items: [] });
+            byGroup.get(gkey).items.push({ id: r.id, name, spec: (r.spec || "").trim(), unit: (r.unit || "").trim(), price });
+          }
+          const secs = [...byGroup.values()].filter((s) => s.items.length).sort((a, b) => a.order - b.order);
+          secs.forEach((s, idx) => { s.idx = idx; s.items.forEach((it) => (it.section = idx)); });
+          return secs;
+        };
+        setModeData({ survey: buildSections(surveyIds), restore: buildSections(restoreIds) });
       } catch (e) {
         console.warn("概算費用計算の読み込みエラー:", e?.message);
         setLoadError(true);
@@ -62,6 +78,10 @@ export default function GaisanCalc({ cust, pp, nav }) {
     };
     load();
   }, []);
+
+  const sections = modeData[mode] || [];
+  // モードを切り替えたら、タブと選択を最初に戻す(別の工事内容になるため)
+  const switchMode = (m) => { if (m === mode) return; setMode(m); setTab(0); setPicked([]); };
 
   const allItems = useMemo(() => sections.flatMap((s) => s.items), [sections]);
   // グループごとの基本工事費(名前に「漏水配管修繕工事費」が入っている項目)
@@ -163,6 +183,18 @@ export default function GaisanCalc({ cust, pp, nav }) {
       </div>
 
       <div style={{ padding: "16px 16px 40px", maxWidth: 560, margin: "0 auto" }}>
+        {/* 工事内容の切り替え(調査復旧 / 復旧のみ) */}
+        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+          {MODES.map((m) => (
+            <button key={m.key} onClick={() => switchMode(m.key)}
+              style={{ flex: 1, padding: "12px 6px", borderRadius: 12, fontSize: 14, fontWeight: 800, cursor: "pointer",
+                border: mode === m.key ? "2px solid #E07B39" : "1.5px solid #E5E7EB",
+                background: mode === m.key ? "#FDF6E7" : "#fff", color: mode === m.key ? "#9A3412" : "#9CA3AF" }}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+
         {/* 選んだ項目と合計 */}
         {picked.length > 0 && (
           <div style={card}>
@@ -234,7 +266,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
           ) : itemCount === 0 ? (
             <div style={{ textAlign: "center", padding: "24px 12px", color: "#9CA3AF", fontSize: 13 }}>
               <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
-              概算に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「💰概算」にチェックを入れると、ここに並びます
+              「{MODES.find((m) => m.key === mode)?.label}」に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「{mode === "survey" ? "💰調査復旧" : "💰復旧のみ"}」にチェックを入れると、ここに並びます
             </div>
           ) : shown.length === 0 ? (
             <div style={{ textAlign: "center", padding: 20, color: "#9CA3AF", fontSize: 13 }}>
