@@ -60,6 +60,7 @@ export const DEFAULT_TILE_CONF = [
   {key:"calls",icon:"📞",label:"電話受付",sub:"入電案件一覧",color:"#0EA5E9",visible:true},
   {key:"linesettings",icon:"📲",label:"LINE通知設定",sub:"キーワード・スタッフ管理",color:"#06B6D4",visible:true},
   {key:"insurance",icon:"🛡️",label:"保険・車両",sub:"事故のときの連絡・証券の控え",color:"#0E7490",visible:true},
+  {key:"vault",icon:"🔐",label:"データ保管庫",sub:"保険証券・ロゴなど大事なデータ",color:"#334155",visible:true},
   {key:"systemmanual",icon:"📘",label:"システムマニュアル",sub:"会社保管用ドキュメント",color:"#1A3A5C",visible:true},
   {key:"usermanual",icon:"📗",label:"使い方マニュアル",sub:"社員向け操作ガイド",color:"#059669",visible:true},
 ];

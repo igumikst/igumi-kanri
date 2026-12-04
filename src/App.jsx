@@ -27,6 +27,7 @@ import NotePassphraseSettings from "./pages/NotePassphraseSettings";
 import SystemManual from "./pages/SystemManual";
 import UserManual from "./pages/UserManual";
 import Insurance from "./pages/Insurance";
+import Vault from "./pages/Vault";
 import Schedule from "./pages/Schedule";
 import AiKnowledge from "./pages/AiKnowledge";
 import Reports from "./pages/Reports";
@@ -249,6 +250,7 @@ export default function App() {
   if (page === "systemmanual") return <SystemManual {...commonProps} />;
   if (page === "usermanual") return <UserManual {...commonProps} />;
   if (page === "insurance") return <Insurance {...commonProps} />;
+  if (page === "vault") return <Vault {...commonProps} />;
   if (page === "schedule") return <Schedule nav={nav} />;
   if (page === "aiknowledge") return <AiKnowledge {...commonProps} />;
   if (page === "reports") return <Reports {...commonProps} />;
