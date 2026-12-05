@@ -140,6 +140,21 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
     if (error) { alert(describeError(error, "概算の設定の保存")); setCur(cur); }
   };
 
+  // 後日の復旧の項目を、調査と同時の項目とそっくり同じにする(単価が同じなので、1タップで揃える)
+  const [copyingGaisan, setCopyingGaisan] = useState(false);
+  const copySurveyToRestore = async () => {
+    if (copyingGaisan) return;
+    if (!gaisanIds.size) { alert("先に「💰調査と同時」にチェックを入れてください。\nそれと同じ項目を、後日にもコピーします"); return; }
+    if (!window.confirm(`「💰調査と同時」でチェックした ${gaisanIds.size}件 を、そのまま「💰後日の復旧」にもコピーします。\n(いまの後日のチェックは置きかわります)\nよろしいですか?`)) return;
+    setCopyingGaisan(true);
+    const next = new Set(gaisanIds);
+    const { error } = await supabase.from("home_settings").upsert({ id: "gaisan_items_restore", value: { ids: [...next] }, updated_at: new Date().toISOString() });
+    if (error) { alert(describeError(error, "後日の項目のコピー")); setCopyingGaisan(false); return; }
+    setGaisanRestoreIds(next);
+    setCopyingGaisan(false);
+    alert(`${next.size}件を「後日の復旧」にもコピーしました`);
+  };
+
   // 項目の並び順を1つ上/下に入れ替える(概算の表示順もこれで変わる)
   const [reordering, setReordering] = useState(false);
   const moveItem = async (item, dir, list) => {
@@ -343,6 +358,12 @@ export default function PriceAdmin({ pjs, submittedQuotes, wonQuotes, cos, cust,
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
               <button onClick={openAdd} style={{ flex: 1, padding: "10px 0", background: "#fff", color: "#1A3A5C", border: "1.5px dashed #94A3B8", borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>＋ 新しい項目を追加</button>
               <button onClick={openBulk} style={{ flex: 1, padding: "10px 0", background: "#fff", color: "#0D9488", border: "1.5px dashed #0D9488", borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>📋 まとめて追加</button>
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <button onClick={copySurveyToRestore} disabled={copyingGaisan} style={{ width: "100%", padding: "9px 0", background: "#fff", color: "#D97706", border: "1.5px dashed #D97706", borderRadius: 10, fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+                {copyingGaisan ? "コピー中..." : "📋 後日の復旧を「💰調査と同時」と同じ項目にする"}
+              </button>
+              <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 4 }}>※ 後日の材料は調査と同時と同じ単価。チェックを1つずつ付けなくても、これで揃えられます(工事費は人数で自動計算)</div>
             </div>
 
             <div style={{ background: "#fff", borderRadius: 14, padding: 16, boxShadow: "0 2px 8px rgba(0,0,0,0.07)" }}>
