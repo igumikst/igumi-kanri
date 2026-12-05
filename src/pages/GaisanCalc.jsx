@@ -306,11 +306,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
               ))}
             </div>
           )}
-          {!loading && !loadError && itemCount > 0 && (
-            <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 8 }}>
-              概算に出す項目({itemCount}件)。項目や値段は、単価・原価管理の画面から変えられます
-            </div>
-          )}
         </div>
 
         {/* その場だけの手入力(保存しない) */}
