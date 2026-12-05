@@ -211,8 +211,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
       <div style={{ padding: "16px 16px 40px", maxWidth: 560, margin: "0 auto" }}>
         {/* このツールの説明 */}
         <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.07)", marginBottom: 12, textAlign: "center" }}>
-          <div style={{ fontSize: 17, fontWeight: 900, color: "#1A3A5C" }}>🔧 復旧作業の金額を出すツール</div>
-          <div style={{ fontSize: 12, color: "#6B7280", marginTop: 4 }}>使った材料をタップして、上から順に進めてください</div>
+          <div style={{ fontSize: 13, color: "#374151", fontWeight: 700 }}>使った材料をタップして、上から順に進めてください</div>
           <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700 }}>
             ⚠ あくまで概算です。<br />お客様には「目安」としてお伝えください
           </div>
