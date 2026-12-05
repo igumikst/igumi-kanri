@@ -115,6 +115,18 @@ export default function GaisanCalc({ cust, pp, nav }) {
     });
   };
 
+  // リストの行から数量を1減らす。0になったら選択から外す(その場でマイナスできるように)
+  const decFromList = (it) => {
+    const key = `db:${it.id}`;
+    setPicked((prev) => {
+      const p = prev.find((x) => x.key === key);
+      if (!p) return prev;
+      const q = (Number(p.qty) || 0) - 1;
+      if (q <= 0) return prev.filter((x) => x.key !== key);
+      return prev.map((x) => (x.key === key ? { ...x, qty: q } : x));
+    });
+  };
+
   const addManual = () => {
     const name = manual.name.trim();
     const price = Math.round(Number(manual.price));
@@ -195,6 +207,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const label = { fontSize: 11, color: "#9CA3AF", fontWeight: 700, marginBottom: 6 };
   const inp = { border: "1.5px solid #E5E7EB", borderRadius: 8, padding: "10px 12px", fontSize: 14, outline: "none", color: "#1F2937", boxSizing: "border-box", width: "100%" };
   const qtyBtn = { width: 34, height: 34, borderRadius: 8, border: "1.5px solid #E5E7EB", background: "#F9FAFB", fontSize: 16, fontWeight: 800, color: "#374151", cursor: "pointer", flexShrink: 0 };
+  const listBtn = { width: 30, height: 30, borderRadius: 8, border: "1.5px solid #E5E7EB", background: "#F9FAFB", fontSize: 16, fontWeight: 800, color: "#374151", cursor: "pointer", flexShrink: 0, lineHeight: 1, padding: 0 };
 
   return (
     <div style={{ fontFamily: "'Hiragino Sans','Yu Gothic',sans-serif", background: "#F0F4F8", minHeight: "100vh", ...pp }}>
@@ -217,7 +230,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
         {/* 項目(2種類のタブ+検索)。材料はここで選ぶ。選んだら下のカードに金額が出る */}
         <div style={card}>
           <div style={{ fontSize: 14, fontWeight: 800, color: "#1A3A5C", marginBottom: 2 }}>🔧 復旧で使った部材・作業を選んでください</div>
-          <div style={{ ...label, marginTop: 0 }}>タップで追加。もう一度タップで数量+1</div>
+          <div style={{ ...label, marginTop: 0 }}>タップで追加。右の ＋/− で数量を増減できます</div>
           {sections.length > 1 && (
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               {sections.map((s, i) => (
@@ -245,20 +258,26 @@ export default function GaisanCalc({ cust, pp, nav }) {
             </div>
           ) : (
             <div style={{ maxHeight: 340, overflowY: "auto" }}>
-              {shown.map((it) => (
-                <button key={it.id} onClick={() => addItem(it)}
-                  style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", background: pickedQty[`db:${it.id}`] ? "#EFF6FF" : "#fff", border: "none", borderBottom: "1px solid #F3F4F6", padding: "12px 6px", cursor: "pointer" }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: "#1F2937", overflowWrap: "anywhere" }}>{it.name}</div>
-                    {it.spec && (
-                      <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 1 }}>{it.spec}</div>
+              {shown.map((it) => {
+                const q = pickedQty[`db:${it.id}`] || 0;
+                return (
+                  <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", background: q ? "#EFF6FF" : "#fff", borderBottom: "1px solid #F3F4F6", padding: "8px 6px" }}>
+                    <div onClick={() => addItem(it)} style={{ flex: 1, minWidth: 0, cursor: "pointer", padding: "4px 0" }}>
+                      <div style={{ fontSize: 14, fontWeight: 600, color: "#1F2937", overflowWrap: "anywhere" }}>{it.name}</div>
+                      {it.spec && (
+                        <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 1 }}>{it.spec}</div>
+                      )}
+                    </div>
+                    {q > 0 && (
+                      <>
+                        <button onClick={() => decFromList(it)} style={listBtn}>−</button>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: "#2563EB", minWidth: 36, textAlign: "center" }}>×{q}{it.unit}</span>
+                      </>
                     )}
+                    <button onClick={() => addItem(it)} style={listBtn}>＋</button>
                   </div>
-                  {pickedQty[`db:${it.id}`] && (
-                    <span style={{ fontSize: 11, fontWeight: 800, color: "#2563EB", background: "#DBEAFE", borderRadius: 10, padding: "2px 8px", flexShrink: 0 }}>×{pickedQty[`db:${it.id}`]}{it.unit}</span>
-                  )}
-                </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
