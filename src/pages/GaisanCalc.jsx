@@ -355,7 +355,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
                 </div>
                 {/* 物件名(任意。コピー文の先頭に入る) */}
                 <div style={{ marginTop: 12 }}>
-                  <div style={{ ...label }}>物件名(任意・コピーに入ります)</div>
+                  <div style={{ ...label }}>物件名(コピーして他の人に共有するときに表示されます。入れてください)</div>
                   <input value={propName} onChange={(e) => setPropName(e.target.value)} placeholder="例: ライオンズマンション浜田山101" style={{ ...inp }} />
                 </div>
                 <button onClick={copyText}
