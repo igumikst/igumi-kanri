@@ -258,7 +258,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
 
         {/* 項目(2種類のタブ+検索) */}
         <div style={card}>
-          <div style={label}>項目を選ぶ(タップで追加。もう一度タップで数量+1)</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: "#1A3A5C", marginBottom: 2 }}>🔧 復旧で使った部材・作業を選んでください</div>
+          <div style={{ ...label, marginTop: 0 }}>タップで追加。もう一度タップで数量+1</div>
           {sections.length > 1 && (
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               {sections.map((s, i) => (
