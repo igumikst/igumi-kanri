@@ -18,7 +18,7 @@ const yen = (n) => "¥" + Math.round(Number(n) || 0).toLocaleString();
 const FEE_MARK = norm("漏水配管修繕工事費"); // この名前の項目は、グループの基本工事費
 // 2つのモード。survey=調査復旧(これまでの「概算に出す」を引き継ぐ) / restore=復旧のみ
 const MODES = [
-  { key: "survey", label: "調査と同時に復旧", settingId: "gaisan_items" },
+  { key: "survey", label: "調査と同時に復旧(調査復旧)", settingId: "gaisan_items" },
   { key: "restore", label: "後日の復旧", settingId: "gaisan_items_restore" },
 ];
 
