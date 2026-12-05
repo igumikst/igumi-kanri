@@ -143,6 +143,16 @@ export default function GaisanCalc({ cust, pp, nav }) {
     for (const s of secs) { const fee = feeOf[s]; if (fee) t += Math.round(Number(fee.price) || 0); }
     return t;
   }, [mode, persons, picked, feeOf]);
+  // 今日モードで、工事費のあるグループ(通常・フレキなど)を2種類以上またいで選んでいるか。
+  // またいでいると工事費が2種類分ついて金額が過大になる。金額は自動で直さず、注意だけ出す(どちらを外すかは人が判断)
+  const pickedFeeGroups = useMemo(() => {
+    const secs = new Set();
+    for (const p of picked) if (!p.manual && p.section != null && feeOf[p.section]) secs.add(p.section);
+    return [...secs];
+  }, [picked, feeOf]);
+  const multiTypeWarn = mode === "survey" && pickedFeeGroups.length >= 2;
+  const pickedFeeGroupNames = pickedFeeGroups.map((i) => sections[i]?.label).filter(Boolean);
+
   const rawSubtotal = picked.reduce((s, p) => s + lineTotal(p), 0) + feeTotal;
   // 税抜の合計は、千円単位に切り上げる(虎生の指示 2026-11-30)。例: 23,100 → 24,000
   const subtotal = rawSubtotal > 0 ? Math.ceil(rawSubtotal / 1000) * 1000 : 0;
@@ -326,6 +336,11 @@ export default function GaisanCalc({ cust, pp, nav }) {
             ))}
             {(picked.length > 0 || mode === "restore") ? (
               <>
+                {multiTypeWarn && (
+                  <div style={{ background: "#FEE2E2", border: "1.5px solid #FCA5A5", borderRadius: 10, padding: "10px 12px", marginTop: 10, color: "#B91C1C", fontWeight: 800, fontSize: 12.5, lineHeight: 1.45 }}>
+                    ⚠ {pickedFeeGroupNames.map((n, i) => <span key={i}>{i > 0 ? "と" : ""}「{n}」</span>)}の両方が選ばれています。<br />復旧工事はどちらか一方です。いまは工事費が2種類分ついて、金額が高くなっています。どちらかの材料を外してください
+                  </div>
+                )}
                 <div style={{ paddingTop: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                     <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>{mode === "restore" ? "税抜(基本料金込み)" : `税抜(${picked.length}項目${feeTotal > 0 ? "・工事費込み" : ""})`}</span>
