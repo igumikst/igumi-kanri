@@ -31,6 +31,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const [picked, setPicked] = useState([]);
   const [manual, setManual] = useState({ name: "", price: "" }); // その場だけの手入力(保存しない)
   const [copied, setCopied] = useState(false);
+  const [propName, setPropName] = useState(""); // 物件名(任意。コピー文の先頭に入る)
 
   useEffect(() => {
     const load = async () => {
@@ -145,8 +146,11 @@ export default function GaisanCalc({ cust, pp, nav }) {
     const lines = picked.map((p) => `・${p.name}${p.spec ? `(${p.spec})` : ""} ×${Number(p.qty) || 0}${p.unit || ""}`);
     const text = [
       "【概算のご案内】",
+      ...(propName.trim() ? [propName.trim()] : []),
+      "",
       ...lines,
       `税抜 ${yen(subtotal)}`,
+      "",
       `消費税(${TAX_RATE_PERCENT}%) ${yen(tax)}`,
       `税込 ${yen(taxIncl)}`,
     ].join("\n");
@@ -194,6 +198,13 @@ export default function GaisanCalc({ cust, pp, nav }) {
           <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700 }}>
             ⚠ あくまで概算です。お客様や担当者には「およそこれくらい」とお伝えください
           </div>
+        </div>
+
+        {/* 物件名(任意。コピー文の先頭に入る) */}
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ ...label }}>物件名(任意・コピーに入ります)</div>
+          <input value={propName} onChange={(e) => setPropName(e.target.value)} placeholder="例: ライオンズマンション浜田山101"
+            style={{ ...inp }} />
         </div>
 
         {/* 工事内容の切り替え */}
