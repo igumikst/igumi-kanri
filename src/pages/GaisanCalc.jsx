@@ -292,10 +292,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
                   style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", background: pickedQty[`db:${it.id}`] ? "#EFF6FF" : "#fff", border: "none", borderBottom: "1px solid #F3F4F6", padding: "12px 6px", cursor: "pointer" }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 600, color: "#1F2937", overflowWrap: "anywhere" }}>{it.name}</div>
-                    {(it.spec || it.unit) && (
-                      <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 1 }}>
-                        {it.spec}{it.unit ? `（${it.unit}）` : ""}
-                      </div>
+                    {it.spec && (
+                      <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 1 }}>{it.spec}</div>
                     )}
                   </div>
                   {pickedQty[`db:${it.id}`] && (
