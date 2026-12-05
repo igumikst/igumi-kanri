@@ -192,6 +192,9 @@ export default function GaisanCalc({ cust, pp, nav }) {
         <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.07)", marginBottom: 12, textAlign: "center" }}>
           <div style={{ fontSize: 17, fontWeight: 900, color: "#1A3A5C" }}>🔧 復旧作業の金額を出すツール</div>
           <div style={{ fontSize: 12, color: "#6B7280", marginTop: 4 }}>どちらの復旧か選んで、使った材料をタップすると、合計が出ます</div>
+          <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700 }}>
+            ⚠ あくまで概算です。お客様や担当者には「およそこれくらい」とお伝えください
+          </div>
         </div>
 
         {/* 工事内容の切り替え */}
