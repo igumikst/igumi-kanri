@@ -149,7 +149,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
       `税抜 ${yen(subtotal)}`,
       `消費税(${TAX_RATE_PERCENT}%) ${yen(tax)}`,
       `税込 ${yen(taxIncl)}`,
-      "※概算です。正式な金額は見積書でご案内します",
     ].join("\n");
     const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1800); };
     try {
