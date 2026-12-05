@@ -37,3 +37,15 @@ export async function openVaultFile(path, downloadName) {
   if (win) win.location.href = data.signedUrl;
   else window.location.href = data.signedUrl;
 }
+
+// プレビュー(小さい画像)を出せるファイルか。ブラウザで表示できる種類だけ(ai・psd などは絵文字のまま)
+export const vaultIsImage = name => ["jpg", "jpeg", "png", "gif", "webp", "svg", "heic", "heif"].includes(vaultExt(name));
+
+// プレビュー用の署名付きURL(1時間だけ有効)を、まとめて作る。{ 保存名: URL } を返す
+export async function vaultThumbUrls(paths, seconds = 3600) {
+  const uniq = [...new Set((paths || []).filter(Boolean))];
+  if (!uniq.length) return {};
+  const { data, error } = await supabase.storage.from(VAULT_BUCKET).createSignedUrls(uniq, seconds);
+  if (error || !data) return {};
+  return Object.fromEntries(data.filter(d => d.signedUrl && d.path).map(d => [d.path, d.signedUrl]));
+}

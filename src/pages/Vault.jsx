@@ -4,7 +4,7 @@ import { Hdr, Modal, Confirm } from "../components/UI";
 import { PCSidebar, PCRightPanel, FloatLauncher } from "../components/Layout";
 import { describeError } from "../lib/errorMessage";
 import { dateJp } from "../lib/constants";
-import { VAULT_BUCKET, VAULT_FILE_MAX_SIZE, VAULT_STARTER_FOLDERS, vaultExt, vaultIcon, vaultSize, openVaultFile } from "../lib/vault";
+import { VAULT_BUCKET, VAULT_FILE_MAX_SIZE, VAULT_STARTER_FOLDERS, vaultExt, vaultIcon, vaultSize, openVaultFile, vaultIsImage, vaultThumbUrls } from "../lib/vault";
 
 const NAVY = "#1A3A5C";
 const card = { background: "#fff", borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: "0 1px 4px rgba(0,0,0,0.08)" };
@@ -26,6 +26,8 @@ export default function Vault({ pjs, submittedQuotes, wonQuotes, cos, tks, links
   const [conf, setConf] = useState(null);
   const [busy, setBusy] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [thumbs, setThumbs] = useState({}); // 画像のプレビュー用URL { 保存名: URL }
+  const [thumbFailed, setThumbFailed] = useState({}); // プレビューを表示できなかった画像(絵文字に戻す)
   const fileInput = useRef(null);
   const pending = (tks || []).filter(t => !t.done);
 
@@ -61,6 +63,15 @@ export default function Vault({ pjs, submittedQuotes, wonQuotes, cos, tks, links
   const vis = x => showHidden || !x.hidden_at;
   const subFolders = folders.filter(f => (f.parent_id || null) === curId && vis(f));
   const curFiles = files.filter(f => curId && f.folder_id === curId && vis(f));
+  // いま開いているフォルダの画像だけ、プレビュー用のURLを作る(まだ作っていないものだけ)
+  const imagePathsKey = curFiles.filter(f => vaultIsImage(f.original_name) && !thumbs[f.storage_path]).map(f => f.storage_path).join("|");
+  useEffect(() => {
+    if (!imagePathsKey) return;
+    let alive = true;
+    vaultThumbUrls(imagePathsKey.split("|")).then(map => { if (alive) setThumbs(prev => ({ ...prev, ...map })); });
+    return () => { alive = false; };
+  }, [imagePathsKey]);
+
   const hiddenCount = folders.filter(f => f.hidden_at).length + files.filter(f => f.hidden_at).length;
   const countIn = id => files.filter(f => f.folder_id === id && !f.hidden_at).length + folders.filter(f => f.parent_id === id && !f.hidden_at).length;
 
@@ -164,7 +175,18 @@ export default function Vault({ pjs, submittedQuotes, wonQuotes, cos, tks, links
     return (
       <div key={f.id} style={{ padding: "10px 0", borderTop: "1px solid #F3F4F6", opacity: hidden ? 0.6 : 1 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 24 }}>{vaultIcon(f.original_name)}</span>
+          {thumbs[f.storage_path] && !thumbFailed[f.storage_path]
+            ? (
+              <img
+                src={thumbs[f.storage_path]}
+                alt={f.original_name}
+                loading="lazy"
+                onClick={() => openVaultFile(f.storage_path)}
+                onError={() => setThumbFailed(prev => ({ ...prev, [f.storage_path]: true }))}
+                style={{ width: 56, height: 56, objectFit: "contain", background: "#F3F4F6", border: "1px solid #E5E7EB", borderRadius: 8, flexShrink: 0, cursor: "pointer" }}
+              />
+            )
+            : <span style={{ fontSize: 24, width: 56, textAlign: "center", flexShrink: 0 }}>{vaultIcon(f.original_name)}</span>}
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontWeight: 700, fontSize: 14, color: "#1F2937", wordBreak: "break-all" }}>{f.original_name}{hidden && <span style={{ fontSize: 11, color: "#6B7280", fontWeight: 600 }}> (非表示)</span>}</div>
             <div style={{ fontSize: 11, color: "#9CA3AF" }}>{[vaultSize(f.size), f.created_at ? `${dateJp(f.created_at)} 追加` : ""].filter(Boolean).join(" ・ ")}</div>
