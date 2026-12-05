@@ -200,13 +200,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
           </div>
         </div>
 
-        {/* 物件名(任意。コピー文の先頭に入る) */}
-        <div style={{ marginBottom: 12 }}>
-          <div style={{ ...label }}>物件名(任意・コピーに入ります)</div>
-          <input value={propName} onChange={(e) => setPropName(e.target.value)} placeholder="例: ライオンズマンション浜田山101"
-            style={{ ...inp }} />
-        </div>
-
         {/* 工事内容の切り替え */}
         <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 700, marginBottom: 6 }}>どの復旧?</div>
         <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
@@ -260,6 +253,11 @@ export default function GaisanCalc({ cust, pp, nav }) {
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280" }}>
                 <span>合計(税込)</span><span style={{ fontWeight: 700 }}>{yen(taxIncl)}</span>
               </div>
+            </div>
+            {/* 物件名(任意。コピー文の先頭に入る) */}
+            <div style={{ marginTop: 12 }}>
+              <div style={{ ...label }}>物件名(任意・コピーに入ります)</div>
+              <input value={propName} onChange={(e) => setPropName(e.target.value)} placeholder="例: ライオンズマンション浜田山101" style={{ ...inp }} />
             </div>
             <button onClick={copyText}
               style={{ width: "100%", marginTop: 10, padding: "12px", borderRadius: 10, border: "none", background: copied ? "#059669" : "#1A3A5C", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
