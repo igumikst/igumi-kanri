@@ -212,9 +212,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
         {/* このツールの説明 */}
         <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.07)", marginBottom: 12, textAlign: "center" }}>
           <div style={{ fontSize: 13, color: "#374151", fontWeight: 700 }}>使った材料をタップして、上から順に進めてください</div>
-          <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700 }}>
-            ⚠ あくまで概算です。<br />お客様には「目安」としてお伝えください
-          </div>
         </div>
 
         {/* 項目(2種類のタブ+検索)。材料はここで選ぶ。選んだら下のカードに金額が出る */}
@@ -351,6 +348,10 @@ export default function GaisanCalc({ cust, pp, nav }) {
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280" }}>
                     <span>合計(税込)</span><span style={{ fontWeight: 700 }}>{yen(taxIncl)}</span>
                   </div>
+                </div>
+                {/* あくまで概算の注意(金額のすぐ下に出す) */}
+                <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700, textAlign: "center" }}>
+                  ⚠ あくまで概算です。<br />お客様には「目安」としてお伝えください
                 </div>
                 {/* 物件名(任意。コピー文の先頭に入る) */}
                 <div style={{ marginTop: 12 }}>
