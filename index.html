@@ -7,8 +7,12 @@
     <link rel="manifest" href="/manifest.json" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="apple-touch-icon" href="/logo192.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>IGUMI管理システム</title>
+    <style>
+      /* 誤タップ防止: ダブルタップや入力時の自動ズームを止める(虎生の指示 2026-12-05) */
+      html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
