@@ -18,15 +18,15 @@ const yen = (n) => "¥" + Math.round(Number(n) || 0).toLocaleString();
 const FEE_MARK = norm("漏水配管修繕工事費"); // この名前の項目は、グループの基本工事費
 // 2つのモード。survey=調査復旧(これまでの「概算に出す」を引き継ぐ) / restore=復旧のみ
 const MODES = [
-  { key: "survey", label: "調査と同時に復旧(調査復旧)", settingId: "gaisan_items" },
-  { key: "restore", label: "後日の復旧", settingId: "gaisan_items_restore" },
+  { key: "survey", label: "調査と同時に復旧(調査復旧)", short: "今日(調査と同時)", settingId: "gaisan_items" },
+  { key: "restore", label: "後日の復旧", short: "後日", settingId: "gaisan_items_restore" },
 ];
 // 後日の基本料金は、作業する人数で決まる(1名/2名)。調査復旧は配管の種類で工事費が決まるので、別のしくみ。
 // しばらく固定(虎生の指示 2026-12-05)。金額が変わったら、ここの数字を直すだけでOK。
 const RESTORE_FEE = { 1: 50000, 2: 83000 };
 
 export default function GaisanCalc({ cust, pp, nav }) {
-  const [modeData, setModeData] = useState({ survey: [], restore: [] }); // モードごとの sections
+  const [sections, setSections] = useState([]); // 材料のタブ(今日/後日で共通。1回選べば両方の金額が出る)
   const [mode, setMode] = useState("survey");
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -48,7 +48,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
         const surveyIds = Array.isArray(gsS?.value?.ids) ? gsS.value.ids : [];
         const restoreIds = Array.isArray(gsR?.value?.ids) ? gsR.value.ids : [];
         const allIds = [...new Set([...surveyIds, ...restoreIds])];
-        if (!allIds.length) { setModeData({ survey: [], restore: [] }); setLoading(false); return; }
+        if (!allIds.length) { setSections([]); setLoading(false); return; }
         // 2) 対象の項目と、タブ名・並び用のグループ
         const [{ data: items, error: iErr }, { data: groups }] = await Promise.all([
           supabase.from("price_items").select("id,name,spec,unit,sale_price,price_group_id,is_active,sort_order").in("id", allIds).order("sort_order"),
@@ -74,7 +74,9 @@ export default function GaisanCalc({ cust, pp, nav }) {
           secs.forEach((s, idx) => { s.idx = idx; s.items.forEach((it) => (it.section = idx)); });
           return secs;
         };
-        setModeData({ survey: buildSections(surveyIds), restore: buildSections(restoreIds) });
+        // 今日も後日も、使う材料は同じ。両方のチェックを合算(union)して、1つの材料リストにする。
+        // こうすると、材料を1回選ぶだけで、今日/後日のボタンを切り替えて両方の金額が見られる。
+        setSections(buildSections(allIds));
       } catch (e) {
         console.warn("概算費用計算の読み込みエラー:", e?.message);
         setLoadError(true);
@@ -84,9 +86,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
     load();
   }, []);
 
-  const sections = modeData[mode] || [];
-  // モードを切り替えたら、タブと選択を最初に戻す(別の工事内容になるため)
-  const switchMode = (m) => { if (m === mode) return; setMode(m); setTab(0); setPicked([]); };
+  // 今日⇄後日の切替。材料の選択はそのまま残す(工事費の計算だけ変わる。1回選べば両方の金額が見られる)
+  const switchMode = (m) => setMode(m);
 
   const allItems = useMemo(() => sections.flatMap((s) => s.items), [sections]);
   // グループごとの基本工事費(名前に「漏水配管修繕工事費」が入っている項目)
@@ -206,44 +207,41 @@ export default function GaisanCalc({ cust, pp, nav }) {
         {/* このツールの説明 */}
         <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.07)", marginBottom: 12, textAlign: "center" }}>
           <div style={{ fontSize: 17, fontWeight: 900, color: "#1A3A5C" }}>🔧 復旧作業の金額を出すツール</div>
-          <div style={{ fontSize: 12, color: "#6B7280", marginTop: 4 }}>どちらの復旧か選んで、使った材料をタップすると、合計が出ます</div>
+          <div style={{ fontSize: 12, color: "#6B7280", marginTop: 4 }}>使った材料をタップして、今日/後日のボタンを切り替えると、どちらの金額も出ます</div>
           <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700 }}>
             ⚠ あくまで概算です。お客様や担当者には「およそこれくらい」とお伝えください
           </div>
         </div>
 
-        {/* 工事内容の切り替え */}
-        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 700, marginBottom: 6 }}>どの復旧?</div>
-        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-          {MODES.map((m) => (
-            <button key={m.key} onClick={() => switchMode(m.key)}
-              style={{ flex: 1, padding: "12px 6px", borderRadius: 12, fontSize: 14, fontWeight: 800, cursor: "pointer",
-                border: mode === m.key ? "2px solid #E07B39" : "1.5px solid #E5E7EB",
-                background: mode === m.key ? "#FDF6E7" : "#fff", color: mode === m.key ? "#9A3412" : "#9CA3AF" }}>
-              {m.label}
-            </button>
-          ))}
-        </div>
-
-        {/* 選んだ項目と合計(後日モードは、基本料金があるので材料ゼロでも出す) */}
-        {(picked.length > 0 || mode === "restore") && (
-          <div style={card}>
-            {mode === "restore" && (
-              <div style={{ marginBottom: 12 }}>
-                <div style={label}>作業する人数(後日の基本料金)</div>
-                <div style={{ display: "flex", gap: 8 }}>
-                  {[1, 2].map((n) => (
-                    <button key={n} onClick={() => setPersons(n)}
-                      style={{ flex: 1, padding: "10px 6px", borderRadius: 10, fontSize: 14, fontWeight: 800, cursor: "pointer",
-                        border: persons === n ? "2px solid #E07B39" : "1.5px solid #E5E7EB",
-                        background: persons === n ? "#FDF6E7" : "#fff", color: persons === n ? "#9A3412" : "#9CA3AF" }}>
-                      {n}名
-                    </button>
-                  ))}
-                </div>
+        {/* 今日/後日の切替+合計。材料は下で選ぶ。ここのボタンで今日⇄後日を切り替えると、材料そのままで金額だけ入れ替わる */}
+        <div style={card}>
+          <div style={label}>どっちの金額?(材料そのまま・ボタンで切り替え)</div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+            {MODES.map((m) => (
+              <button key={m.key} onClick={() => switchMode(m.key)}
+                style={{ flex: 1, padding: "11px 6px", borderRadius: 12, fontSize: 13, fontWeight: 800, cursor: "pointer",
+                  border: mode === m.key ? "2px solid #E07B39" : "1.5px solid #E5E7EB",
+                  background: mode === m.key ? "#FDF6E7" : "#fff", color: mode === m.key ? "#9A3412" : "#9CA3AF" }}>
+                {m.short}
+              </button>
+            ))}
+          </div>
+          {mode === "restore" && (
+            <div style={{ marginBottom: 12 }}>
+              <div style={label}>作業する人数(後日の基本料金)</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                {[1, 2].map((n) => (
+                  <button key={n} onClick={() => setPersons(n)}
+                    style={{ flex: 1, padding: "10px 6px", borderRadius: 10, fontSize: 14, fontWeight: 800, cursor: "pointer",
+                      border: persons === n ? "2px solid #E07B39" : "1.5px solid #E5E7EB",
+                      background: persons === n ? "#FDF6E7" : "#fff", color: persons === n ? "#9A3412" : "#9CA3AF" }}>
+                    {n}名
+                  </button>
+                ))}
               </div>
-            )}
-            {picked.length > 0 && <div style={label}>選んだ項目</div>}
+            </div>
+          )}
+          {picked.length > 0 && <div style={label}>選んだ項目</div>}
             {picked.map((p) => (
               <div key={p.key} style={{ borderBottom: "1px solid #F3F4F6", padding: "8px 0" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -269,30 +267,37 @@ export default function GaisanCalc({ cust, pp, nav }) {
                 </div>
               </div>
             ))}
-            <div style={{ paddingTop: 12 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>{mode === "restore" ? "税抜(基本料金込み)" : `税抜(${picked.length}項目${feeTotal > 0 ? "・工事費込み" : ""})`}</span>
-                <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{yen(subtotal)}</span>
+            {(picked.length > 0 || mode === "restore") ? (
+              <>
+                <div style={{ paddingTop: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>{mode === "restore" ? "税抜(基本料金込み)" : `税抜(${picked.length}項目${feeTotal > 0 ? "・工事費込み" : ""})`}</span>
+                    <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{yen(subtotal)}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280", marginBottom: 2 }}>
+                    <span>消費税({TAX_RATE_PERCENT}%)</span><span>{yen(tax)}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280" }}>
+                    <span>合計(税込)</span><span style={{ fontWeight: 700 }}>{yen(taxIncl)}</span>
+                  </div>
+                </div>
+                {/* 物件名(任意。コピー文の先頭に入る) */}
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ ...label }}>物件名(任意・コピーに入ります)</div>
+                  <input value={propName} onChange={(e) => setPropName(e.target.value)} placeholder="例: ライオンズマンション浜田山101" style={{ ...inp }} />
+                </div>
+                <button onClick={copyText}
+                  style={{ width: "100%", marginTop: 10, padding: "12px", borderRadius: 10, border: "none", background: copied ? "#059669" : "#1A3A5C", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
+                  {copied ? "✅ コピーしました" : "📋 文章でコピー(LINEに貼れる形)"}
+                </button>
+                <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 6, textAlign: "center" }}>※概算です。正式な金額は見積書で出してください</div>
+              </>
+            ) : (
+              <div style={{ padding: "16px 8px", textAlign: "center", color: "#9CA3AF", fontSize: 13 }}>
+                ⬇ 下で使った材料をタップすると、ここに金額が出ます
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280", marginBottom: 2 }}>
-                <span>消費税({TAX_RATE_PERCENT}%)</span><span>{yen(tax)}</span>
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280" }}>
-                <span>合計(税込)</span><span style={{ fontWeight: 700 }}>{yen(taxIncl)}</span>
-              </div>
-            </div>
-            {/* 物件名(任意。コピー文の先頭に入る) */}
-            <div style={{ marginTop: 12 }}>
-              <div style={{ ...label }}>物件名(任意・コピーに入ります)</div>
-              <input value={propName} onChange={(e) => setPropName(e.target.value)} placeholder="例: ライオンズマンション浜田山101" style={{ ...inp }} />
-            </div>
-            <button onClick={copyText}
-              style={{ width: "100%", marginTop: 10, padding: "12px", borderRadius: 10, border: "none", background: copied ? "#059669" : "#1A3A5C", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
-              {copied ? "✅ コピーしました" : "📋 文章でコピー(LINEに貼れる形)"}
-            </button>
-            <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 6, textAlign: "center" }}>※概算です。正式な金額は見積書で出してください</div>
+            )}
           </div>
-        )}
 
         {/* 項目(2種類のタブ+検索) */}
         <div style={card}>
@@ -317,7 +322,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
           ) : itemCount === 0 ? (
             <div style={{ textAlign: "center", padding: "24px 12px", color: "#9CA3AF", fontSize: 13 }}>
               <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
-              「{MODES.find((m) => m.key === mode)?.label}」に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「{mode === "survey" ? "💰調査と同時" : "💰後日の復旧"}」にチェックを入れると、ここに並びます
+              概算に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「💰調査と同時」か「💰後日の復旧」にチェックを入れると、ここに並びます
             </div>
           ) : shown.length === 0 ? (
             <div style={{ textAlign: "center", padding: 20, color: "#9CA3AF", fontSize: 13 }}>
