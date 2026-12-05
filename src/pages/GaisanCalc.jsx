@@ -259,14 +259,14 @@ export default function GaisanCalc({ cust, pp, nav }) {
 
         {/* その場だけの手入力(保存しない)。材料に無いものは、ここで足す。金額は下のカードに出る */}
         <div style={card}>
-          <div style={label}>その場だけの手入力(一覧に無い項目。保存はされません)</div>
+          <div style={label}>一覧にない材料(保存はされません)</div>
           <div style={{ display: "flex", gap: 8 }}>
             <input value={manual.name} onChange={(e) => setManual((m) => ({ ...m, name: e.target.value }))} placeholder="項目の名前" style={{ ...inp, flex: 1 }} />
             <input value={manual.price} onChange={(e) => setManual((m) => ({ ...m, price: e.target.value }))} placeholder="金額" type="number" inputMode="numeric" min="0" style={{ ...inp, width: 96 }} />
             <button onClick={addManual} style={{ padding: "0 16px", borderRadius: 8, border: "none", background: "#E07B39", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", flexShrink: 0 }}>追加</button>
           </div>
           <div style={{ fontSize: 11, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 8, fontWeight: 700 }}>
-            💡 単価表にないものは、購入時の価格を1.5かけて計算してください
+            💡 一覧にないものは、購入価格×1.5で計算
           </div>
         </div>
 
