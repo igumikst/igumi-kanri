@@ -18,8 +18,8 @@ const yen = (n) => "¥" + Math.round(Number(n) || 0).toLocaleString();
 const FEE_MARK = norm("漏水配管修繕工事費"); // この名前の項目は、グループの基本工事費
 // 2つのモード。survey=調査復旧(これまでの「概算に出す」を引き継ぐ) / restore=復旧のみ
 const MODES = [
-  { key: "survey", label: "漏水調査の復旧工事", settingId: "gaisan_items" },
-  { key: "restore", label: "後日の復旧工事", settingId: "gaisan_items_restore" },
+  { key: "survey", label: "調査と同時に復旧", settingId: "gaisan_items" },
+  { key: "restore", label: "後日の復旧", settingId: "gaisan_items_restore" },
 ];
 
 export default function GaisanCalc({ cust, pp, nav }) {
@@ -176,8 +176,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <button onClick={() => nav("home")} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", borderRadius: 8, padding: "6px 12px", fontSize: 13, cursor: "pointer", fontWeight: 700 }}>←</button>
           <div style={{ flex: 1 }}>
-            <div style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>💰 概算費用計算 <span style={{ fontSize: 11, background: "rgba(255,255,255,0.25)", borderRadius: 6, padding: "2px 7px", fontWeight: 700 }}>🚧作成中</span></div>
-            <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, marginTop: 2 }}>単価表から項目を選ぶと、その場で概算が出ます</div>
+            <div style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>🔧 復旧工事の概算 <span style={{ fontSize: 11, background: "rgba(255,255,255,0.25)", borderRadius: 6, padding: "2px 7px", fontWeight: 700 }}>🚧作成中</span></div>
+            <div style={{ color: "rgba(255,255,255,0.85)", fontSize: 12, marginTop: 2, fontWeight: 600 }}>復旧作業の金額を算出するツールです</div>
           </div>
         </div>
       </div>
@@ -188,7 +188,14 @@ export default function GaisanCalc({ cust, pp, nav }) {
           🚧 作成中です。まだ正式な金額には使わないでください
         </div>
 
-        {/* 工事内容の切り替え(調査復旧 / 復旧のみ) */}
+        {/* このツールの説明 */}
+        <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.07)", marginBottom: 12, textAlign: "center" }}>
+          <div style={{ fontSize: 17, fontWeight: 900, color: "#1A3A5C" }}>🔧 復旧作業の金額を出すツール</div>
+          <div style={{ fontSize: 12, color: "#6B7280", marginTop: 4 }}>どちらの復旧か選んで、使った材料をタップすると、合計が出ます</div>
+        </div>
+
+        {/* 工事内容の切り替え */}
+        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 700, marginBottom: 6 }}>どの復旧?</div>
         <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
           {MODES.map((m) => (
             <button key={m.key} onClick={() => switchMode(m.key)}
@@ -271,7 +278,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
           ) : itemCount === 0 ? (
             <div style={{ textAlign: "center", padding: "24px 12px", color: "#9CA3AF", fontSize: 13 }}>
               <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
-              「{MODES.find((m) => m.key === mode)?.label}」に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「{mode === "survey" ? "💰調査時の復旧" : "💰後日の復旧"}」にチェックを入れると、ここに並びます
+              「{MODES.find((m) => m.key === mode)?.label}」に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「{mode === "survey" ? "💰調査と同時" : "💰後日の復旧"}」にチェックを入れると、ここに並びます
             </div>
           ) : shown.length === 0 ? (
             <div style={{ textAlign: "center", padding: 20, color: "#9CA3AF", fontSize: 13 }}>
