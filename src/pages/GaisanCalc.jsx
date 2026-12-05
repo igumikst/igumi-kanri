@@ -213,7 +213,56 @@ export default function GaisanCalc({ cust, pp, nav }) {
           </div>
         </div>
 
-        {/* 今日/後日の切替+合計。材料は下で選ぶ。ここのボタンで今日⇄後日を切り替えると、材料そのままで金額だけ入れ替わる */}
+        {/* 項目(2種類のタブ+検索)。材料はここで選ぶ。選んだら下のカードに金額が出る */}
+        <div style={card}>
+          <div style={{ fontSize: 14, fontWeight: 800, color: "#1A3A5C", marginBottom: 2 }}>🔧 復旧で使った部材・作業を選んでください</div>
+          <div style={{ ...label, marginTop: 0 }}>タップで追加。もう一度タップで数量+1</div>
+          {sections.length > 1 && (
+            <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+              {sections.map((s, i) => (
+                <button key={s.label + i} onClick={() => setTab(i)}
+                  style={{ flex: 1, padding: "9px 4px", borderRadius: 10, fontSize: 12, fontWeight: 800, cursor: "pointer", lineHeight: 1.2,
+                    border: tab === i ? "2px solid #1A3A5C" : "1.5px solid #E5E7EB",
+                    background: tab === i ? "#EFF6FF" : "#fff", color: tab === i ? "#1A3A5C" : "#6B7280" }}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {loading ? (
+            <div style={{ textAlign: "center", padding: 24, color: "#9CA3AF", fontSize: 13 }}>読み込み中...</div>
+          ) : loadError ? (
+            <div style={{ textAlign: "center", padding: 24, color: "#DC2626", fontSize: 13 }}>項目の読み込みに失敗しました。通信を確認して、開き直してください</div>
+          ) : itemCount === 0 ? (
+            <div style={{ textAlign: "center", padding: "24px 12px", color: "#9CA3AF", fontSize: 13 }}>
+              <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
+              概算に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「💰調査と同時」か「💰後日の復旧」にチェックを入れると、ここに並びます
+            </div>
+          ) : shown.length === 0 ? (
+            <div style={{ textAlign: "center", padding: 20, color: "#9CA3AF", fontSize: 13 }}>
+              このタブに項目がありません。<br />下の「その場だけの手入力」で金額を入れられます
+            </div>
+          ) : (
+            <div style={{ maxHeight: 340, overflowY: "auto" }}>
+              {shown.map((it) => (
+                <button key={it.id} onClick={() => addItem(it)}
+                  style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", background: pickedQty[`db:${it.id}`] ? "#EFF6FF" : "#fff", border: "none", borderBottom: "1px solid #F3F4F6", padding: "12px 6px", cursor: "pointer" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: "#1F2937", overflowWrap: "anywhere" }}>{it.name}</div>
+                    {it.spec && (
+                      <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 1 }}>{it.spec}</div>
+                    )}
+                  </div>
+                  {pickedQty[`db:${it.id}`] && (
+                    <span style={{ fontSize: 11, fontWeight: 800, color: "#2563EB", background: "#DBEAFE", borderRadius: 10, padding: "2px 8px", flexShrink: 0 }}>×{pickedQty[`db:${it.id}`]}{it.unit}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 今日/後日の切替+合計。材料は上で選ぶ。ここのボタンで今日⇄後日を切り替えると、材料そのままで金額だけ入れ替わる */}
         <div style={card}>
           <div style={label}>どっちの金額?(材料そのまま・ボタンで切り替え)</div>
           <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
@@ -294,59 +343,10 @@ export default function GaisanCalc({ cust, pp, nav }) {
               </>
             ) : (
               <div style={{ padding: "16px 8px", textAlign: "center", color: "#9CA3AF", fontSize: 13 }}>
-                ⬇ 下で使った材料をタップすると、ここに金額が出ます
+                ⬆ 上で使った材料をタップすると、ここに金額が出ます
               </div>
             )}
           </div>
-
-        {/* 項目(2種類のタブ+検索) */}
-        <div style={card}>
-          <div style={{ fontSize: 14, fontWeight: 800, color: "#1A3A5C", marginBottom: 2 }}>🔧 復旧で使った部材・作業を選んでください</div>
-          <div style={{ ...label, marginTop: 0 }}>タップで追加。もう一度タップで数量+1</div>
-          {sections.length > 1 && (
-            <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-              {sections.map((s, i) => (
-                <button key={s.label + i} onClick={() => setTab(i)}
-                  style={{ flex: 1, padding: "9px 4px", borderRadius: 10, fontSize: 12, fontWeight: 800, cursor: "pointer", lineHeight: 1.2,
-                    border: tab === i ? "2px solid #1A3A5C" : "1.5px solid #E5E7EB",
-                    background: tab === i ? "#EFF6FF" : "#fff", color: tab === i ? "#1A3A5C" : "#6B7280" }}>
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {loading ? (
-            <div style={{ textAlign: "center", padding: 24, color: "#9CA3AF", fontSize: 13 }}>読み込み中...</div>
-          ) : loadError ? (
-            <div style={{ textAlign: "center", padding: 24, color: "#DC2626", fontSize: 13 }}>項目の読み込みに失敗しました。通信を確認して、開き直してください</div>
-          ) : itemCount === 0 ? (
-            <div style={{ textAlign: "center", padding: "24px 12px", color: "#9CA3AF", fontSize: 13 }}>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
-              概算に出す項目が、まだ選ばれていません。<br />単価・原価管理の画面で、各項目の「💰調査と同時」か「💰後日の復旧」にチェックを入れると、ここに並びます
-            </div>
-          ) : shown.length === 0 ? (
-            <div style={{ textAlign: "center", padding: 20, color: "#9CA3AF", fontSize: 13 }}>
-              このタブに項目がありません。<br />下の「その場だけの手入力」で金額を入れられます
-            </div>
-          ) : (
-            <div style={{ maxHeight: 340, overflowY: "auto" }}>
-              {shown.map((it) => (
-                <button key={it.id} onClick={() => addItem(it)}
-                  style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", background: pickedQty[`db:${it.id}`] ? "#EFF6FF" : "#fff", border: "none", borderBottom: "1px solid #F3F4F6", padding: "12px 6px", cursor: "pointer" }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: "#1F2937", overflowWrap: "anywhere" }}>{it.name}</div>
-                    {it.spec && (
-                      <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 1 }}>{it.spec}</div>
-                    )}
-                  </div>
-                  {pickedQty[`db:${it.id}`] && (
-                    <span style={{ fontSize: 11, fontWeight: 800, color: "#2563EB", background: "#DBEAFE", borderRadius: 10, padding: "2px 8px", flexShrink: 0 }}>×{pickedQty[`db:${it.id}`]}{it.unit}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
 
         {/* その場だけの手入力(保存しない) */}
         <div style={card}>
