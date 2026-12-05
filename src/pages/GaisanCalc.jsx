@@ -372,7 +372,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
                 </div>
                 {/* あくまで概算の注意(金額のすぐ下に出す) */}
                 <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700, textAlign: "center" }}>
-                  ⚠ あくまで概算です。<br />この金額はインテリア出しです。<br />お客様には「目安」としてお伝えください
+                  ⚠ この金額はインテリア出しの概算金額です。<br />お客様には「目安」としてお伝えください
                 </div>
                 {/* 物件名(任意。コピー文の先頭に入る) */}
                 <div style={{ marginTop: 12 }}>
