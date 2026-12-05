@@ -267,7 +267,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               {sections.map((s, i) => (
                 <button key={s.label + i} onClick={() => setTab(i)}
-                  style={{ flex: i === 0 ? 2 : 1, padding: "9px 4px", borderRadius: 10, fontSize: i === 0 ? 13 : 10.5, fontWeight: 800, cursor: "pointer", lineHeight: 1.2,
+                  style={{ flex: 1, padding: "9px 4px", borderRadius: 10, fontSize: 12, fontWeight: 800, cursor: "pointer", lineHeight: 1.2,
                     border: tab === i ? "2px solid #1A3A5C" : "1.5px solid #E5E7EB",
                     background: tab === i ? "#EFF6FF" : "#fff", color: tab === i ? "#1A3A5C" : "#6B7280" }}>
                   {s.label}
