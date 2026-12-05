@@ -35,6 +35,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const [manual, setManual] = useState({ name: "", price: "" }); // その場だけの手入力(保存しない)
   const [copied, setCopied] = useState(false);
   const [propName, setPropName] = useState(""); // 物件名(任意。コピー文の先頭に入る)
+  const [memo, setMemo] = useState(""); // 備考(任意。コピー文の最後に入る)
   const [persons, setPersons] = useState(1); // 後日モードの人数(1 or 2)。これで基本料金が変わる
 
   useEffect(() => {
@@ -188,6 +189,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
       "",
       `消費税(${TAX_RATE_PERCENT}%) ${yen(tax)}`,
       `税込 ${yen(taxIncl)}`,
+      ...(memo.trim() ? ["", "【備考】", memo.trim()] : []),
     ].join("\n");
     const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1800); };
     try {
@@ -376,6 +378,11 @@ export default function GaisanCalc({ cust, pp, nav }) {
                 <div style={{ marginTop: 12 }}>
                   <div style={{ ...label }}>物件名(コピーして他の人に共有するときに表示されます)</div>
                   <input value={propName} onChange={(e) => setPropName(e.target.value)} placeholder="例: ライオンズマンション浜田山101" style={{ ...inp }} />
+                </div>
+                {/* 備考(任意。コピー文の最後に【備考】として入る) */}
+                <div style={{ marginTop: 10 }}>
+                  <div style={{ ...label }}>備考(コピーに入ります)</div>
+                  <textarea value={memo} onChange={(e) => setMemo(e.target.value)} rows={2} placeholder="例: ○○は別途お見積り / 既存部材を再利用 など" style={{ ...inp, resize: "vertical", fontFamily: "inherit" }} />
                 </div>
                 <button onClick={copyText}
                   style={{ width: "100%", marginTop: 10, padding: "12px", borderRadius: 10, border: "none", background: copied ? "#059669" : "#1A3A5C", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
