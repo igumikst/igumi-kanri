@@ -82,9 +82,10 @@ nav.tabs button.on{color:var(--acc);font-weight:700}
       <button class="rbtn" id="zfit" aria-label="全体を見る" style="font-size:16px">◎</button>
       <button class="rbtn" id="loc" aria-label="現在地">📍</button>
       <button class="rbtn" id="ptl" aria-label="ポイント一覧">⚓</button>
+      <button class="rbtn" id="lyr" aria-label="地図の種類">🗺</button>
     </div>
     <div class="fab" id="fab"><button id="bRec">● 航海を始める</button><button class="sec" id="bPt">⚓ ポイント</button><button class="sec" id="bCatch">🎣 釣果</button></div>
-    <div class="note">海岸線は簡易データ。細かい地形はGoogleマップで確認してね</div>
+    <div class="note" id="mnote"></div>
     <div id="mapcard"></div>
     <div id="pickbar"><div id="picktxt" style="font-size:14px"></div><div class="mrow"><button class="btn ghost" id="pickno" style="flex:1">やめる</button><button class="btn" id="pickok" style="flex:2">この位置にする</button></div></div>
   </section>
@@ -391,7 +392,44 @@ const wy=lat=>{const s=Math.sin(lat*Math.PI/180);return .5-Math.log((1+s)/(1-s))
 const ilon=x=>x*360-180;
 const ilat=y=>{const n=Math.PI*(1-2*y);return 180/Math.PI*Math.atan(.5*(Math.exp(n)-Math.exp(-n)))};
 const SC=()=>256*Math.pow(2,M.z);
-const clampZ=z=>Math.max(4,Math.min(15,z));
+const clampZ=z=>Math.max(4,Math.min(17,z));
+/* ---------- 実際の地図(タイル) ---------- */
+const BASE={
+  std:{name:'地図',url:(z,x,y)=>`https://cyberjapandata.gsi.go.jp/xyz/std/${z}/${x}/${y}.png`,max:18,credit:'地図: 国土地理院'},
+  photo:{name:'航空写真',url:(z,x,y)=>`https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/${z}/${x}/${y}.jpg`,max:18,credit:'写真: 国土地理院'},
+  none:{name:'簡易',credit:''}
+};
+const SEAM={url:(z,x,y)=>`https://tiles.openseamap.org/seamark/${z}/${x}/${y}.png`,max:18};
+let LAYER=(()=>{try{const o=JSON.parse(localStorage.getItem('beluga.layer')||'null');return o&&BASE[o.base]?o:{base:'std',sea:true}}catch(e){return{base:'std',sea:true}}})();
+const saveLayer=()=>{try{localStorage.setItem('beluga.layer',JSON.stringify(LAYER))}catch(e){}};
+const TC=new Map();let tcDraw=0;
+function getTile(url){
+  let t=TC.get(url);
+  if(t){TC.delete(url);TC.set(url,t);return t}
+  t={ok:false,fail:false,img:new Image()};
+  t.img.onload=()=>{t.ok=true;if(!tcDraw)tcDraw=requestAnimationFrame(()=>{tcDraw=0;draw()})};
+  t.img.onerror=()=>{t.fail=true};
+  t.img.src=url;TC.set(url,t);
+  if(TC.size>500){let n=0;for(const k of TC.keys()){TC.delete(k);if(++n>100)break}}
+  return t;
+}
+function drawTiles(g,fn,maxZ,S_,cx,cy,W,H){
+  let zt=Math.max(2,Math.min(maxZ,Math.round(M.z))),n,x0,x1,y0,y1;
+  for(;;){
+    n=2**zt;x0=Math.floor((cx-W/2/S_)*n);x1=Math.floor((cx+W/2/S_)*n);y0=Math.max(0,Math.floor((cy-H/2/S_)*n));y1=Math.min(n-1,Math.floor((cy+H/2/S_)*n));
+    if((x1-x0+1)*(y1-y0+1)<=70||zt<=2)break;zt--;
+  }
+  const ts=S_/n;let ok=0;
+  for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
+    const px=(tx/n-cx)*S_+W/2,py=(ty/n-cy)*S_+H/2,wx_=((tx%n)+n)%n,t=getTile(fn(zt,wx_,ty));
+    if(t.ok){g.drawImage(t.img,px,py,ts+.6,ts+.6);ok++}
+    else if(zt>2){ // 読み込み中は、ひとつ粗い地図で代わりに見せる
+      const pt=getTile(fn(zt-1,wx_>>1,ty>>1));
+      if(pt.ok){const hs=pt.img.width/2,sx=(wx_&1)*hs,sy=(ty&1)*hs;g.drawImage(pt.img,sx,sy,hs,hs,px,py,ts+.6,ts+.6);ok++}
+    }
+  }
+  return ok;
+}
 const PLACES=[['東京',35.68,139.77,6],['横浜',35.45,139.64,7],['川崎',35.53,139.70,8],['千葉',35.61,140.11,7],['木更津',35.38,139.92,8],['富津岬',35.31,139.82,9],['館山',34.99,139.87,8],['野島崎',34.90,139.89,9],['銚子',35.73,140.83,7],['犬吠埼',35.71,140.87,9],['勝浦',35.15,140.31,8],['横須賀',35.28,139.67,8],['観音崎',35.26,139.74,10],['剣崎',35.14,139.69,10],['三崎',35.14,139.62,9],['江の島',35.30,139.48,9],['平塚',35.33,139.35,8],['小田原',35.26,139.15,8],['真鶴',35.15,139.17,9],['熱海',35.10,139.07,8],['初島',35.03,139.17,9],['伊東',34.97,139.10,8],['下田',34.68,138.95,8],['石廊崎',34.60,138.84,9],['伊豆大島',34.74,139.39,7],['利島',34.52,139.28,9],['新島',34.37,139.26,8],['神津島',34.21,139.14,8],['三宅島',34.08,139.53,8],['八丈島',33.11,139.79,7],['御前崎',34.60,138.23,8],['清水',35.01,138.50,8],['浜松',34.71,137.73,7],['名古屋',35.18,136.91,6],['大阪',34.69,135.50,6],['神戸',34.69,135.19,7],['和歌山',34.23,135.17,7],['高松',34.34,134.05,7],['広島',34.39,132.46,6],['福岡',33.59,130.40,6],['長崎',32.75,129.88,7],['鹿児島',31.60,130.56,7],['那覇',26.21,127.68,6],['高知',33.56,133.53,7],['松山',33.84,132.77,7],['仙台',38.27,140.87,6],['大洗',36.31,140.58,8],['いわき',37.05,140.89,7],['新潟',37.92,139.04,6],['金沢',36.56,136.66,6],['札幌',43.06,141.35,5],['函館',41.77,140.73,6],['青森',40.82,140.74,6]];
 const SEAS=[['東京湾',35.55,139.85,8,10],['相模湾',35.05,139.35,8,10],['駿河湾',34.75,138.60,8,10],['伊勢湾',34.75,136.75,8,10],['大阪湾',34.45,135.15,8,10],['瀬戸内海',34.2,133.5,7,9],['太平洋',34.0,142.0,5,7],['日本海',39.0,134.5,5,7]];
 
@@ -448,6 +486,10 @@ function draw(){
     }
     g.fillStyle=col('--land');g.fill('evenodd');g.strokeStyle=col('--coast');g.lineWidth=1.2;g.lineJoin='round';g.stroke();
   }
+  // 実際の地図(国土地理院) + 海の標識(OpenSeaMap)
+  M.tilesOk=0;
+  if(LAYER.base!=='none'){const b=BASE[LAYER.base];M.tilesOk+=drawTiles(g,b.url,b.max,S_,cx,cy,W,H)}
+  if(LAYER.sea&&M.z>=8)drawTiles(g,SEAM.url,SEAM.max,S_,cx,cy,W,H);
   // 経緯度の目盛り
   const mpp=40075016.686*Math.cos(M.lat*Math.PI/180)/S_;
   const steps=[10,5,2,1,.5,.2,.1,.05,.02,.01,.005,.002,.001];
@@ -458,15 +500,17 @@ function draw(){
   for(let lo=Math.ceil(l0/st)*st;lo<=l1;lo+=st){const x=toScr(lo,M.lat)[0];g.moveTo(x,0);g.lineTo(x,H)}
   for(let la=Math.ceil(t1/st)*st;la<=t0;la+=st){const y=toScr(M.lon,la)[1];g.moveTo(0,y);g.lineTo(W,y)}
   g.stroke();g.globalAlpha=1;
-  for(let lo=Math.ceil(l0/st)*st;lo<=l1;lo+=st){const x=toScr(lo,M.lat)[0];g.fillText(lo.toFixed(dec)+'°E',x+3,H-88)}
-  for(let la=Math.ceil(t1/st)*st;la<=t0;la+=st){const y=toScr(M.lon,la)[1];g.fillText(la.toFixed(dec)+'°N',4,y-3)}
+  for(let lo=Math.ceil(l0/st)*st;lo<=l1;lo+=st){const x=toScr(lo,M.lat)[0];g.lineWidth=3;g.strokeStyle='rgba(255,255,255,.85)';g.strokeText(lo.toFixed(dec)+'°E',x+3,H-88);g.fillText(lo.toFixed(dec)+'°E',x+3,H-88)}
+  for(let la=Math.ceil(t1/st)*st;la<=t0;la+=st){const y=toScr(M.lon,la)[1];g.lineWidth=3;g.strokeStyle='rgba(255,255,255,.85)';g.strokeText(la.toFixed(dec)+'°N',4,y-3);g.fillText(la.toFixed(dec)+'°N',4,y-3)}
   // 地名
   g.textBaseline='middle';g.lineJoin='round';const boxes=[];
   const lab=(t,x,y,fnt,fill,halo)=>{g.font=fnt;const w=g.measureText(t).width;const b=[x-w/2-2,y-8,x+w/2+2,y+8];
     if(x<-40||x>W+40||y<-10||y>H+10)return;if(boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))return;boxes.push(b);
     g.textAlign='center';g.lineWidth=3;g.strokeStyle=halo;g.strokeText(t,x,y);g.fillStyle=fill;g.fillText(t,x,y)};
+  if(!M.tilesOk){
   for(const[n,la,lo,a,b]of SEAS)if(M.z>=a&&M.z<=b){const[x,y]=toScr(lo,la);lab(n,x,y,'italic 13px sans-serif',col('--sealbl'),col('--sea'))}
   for(const[n,la,lo,mz]of PLACES)if(M.z>=mz){const[x,y]=toScr(lo,la);lab(n,x,y,'12px sans-serif',col('--lbl'),col('--land'))}
+  }
   // 母港
   const bt=S.cfg.boat;
   if(bt&&typeof bt.lat==='number'){const[x,y]=toScr(bt.lon,bt.lat);g.fillStyle=col('--acc');g.beginPath();g.arc(x,y,12,0,7);g.fill();g.fillStyle=col('--acc-ink');g.font='14px sans-serif';g.textAlign='center';g.fillText('⚓',x,y+1)}
@@ -524,6 +568,7 @@ function initMapEvents(){
     try{const m=await getPos();G.follow=true;gpsOn();M.lat=m.lat;M.lon=m.lon;if(M.z<12)M.z=13;updLoc();draw()}catch(e){toast(gpsMsg(e))}
   };
   $('#ptl').onclick=()=>openPointList('anchor');
+  $('#lyr').onclick=openLayerSheet;noteUpd();
   $('#tgT').onclick=()=>{S.show.tracks=!S.show.tracks;tgUpd();draw()};
   $('#tgP').onclick=()=>{S.show.points=!S.show.points;tgUpd();draw()};
   $('#bRec').onclick=()=>G.rec?recStop():recStart();$('#hudstop').onclick=recStop;
@@ -644,6 +689,19 @@ function trackCard(k){
       h('button',{class:'btn sm danger',onclick:async()=>{if(await ask('この航跡を削除する？')){await Store.del('tracks',k.id);S.selT=null;refresh();openTrip(k.tripId)}}},'削除')));
 }
 function showTrack(k){S.selT=k.id;S.show.tracks=true;setTab('map');tgUpd();fit(k.pts.map(q=>({lat:q[0],lon:q[1]})))}
+function noteUpd(){
+  const e=$('#mnote');if(!e)return;
+  e.textContent=LAYER.base==='none'?'簡易の海岸線。実際の地図は「🗺」で切り替えられるよ':[BASE[LAYER.base].credit,LAYER.sea?'海の標識: OpenSeaMap':''].filter(Boolean).join(' / ')+'（海の上の目安。航海は海図で確認してね）';
+}
+function openLayerSheet(){
+  const box=h('div',null),paint=()=>{
+    box.replaceChildren(
+      fld('地図の種類',h('div',{class:'seg'},...Object.keys(BASE).map(k=>h('button',{class:LAYER.base===k?'on':'',onclick:()=>{LAYER.base=k;saveLayer();paint();noteUpd();draw()}},BASE[k].name)))),
+      fld('海の標識（灯台・ブイ・航路など）',h('div',{class:'seg'},h('button',{class:LAYER.sea?'on':'',onclick:()=>{LAYER.sea=true;saveLayer();paint();noteUpd();draw()}},'表示'),h('button',{class:LAYER.sea?'':'on',onclick:()=>{LAYER.sea=false;saveLayer();paint();noteUpd();draw()}},'非表示'))),
+      h('div',{class:'mut',style:'font-size:12.5px'},'電波がないと、地図が読み込めないことがあるよ（その間は簡易の海岸線が出る）。地図は国土地理院、海の標識はOpenSeaMapのデータ。航海の判断には、正式な海図や航海計器を使ってね。'));
+  };
+  paint();openSheet('地図の種類',box,[h('button',{class:'btn',onclick:closeSheet},'閉じる')],true);
+}
 function tgUpd(){const a=$('#tgT'),b=$('#tgP');if(a)a.classList.toggle('on',S.show.tracks);if(b)b.classList.toggle('on',S.show.points)}
 
 /* --- ポイント(アンカー・釣り場) --- */
