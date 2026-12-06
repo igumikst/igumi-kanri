@@ -57,7 +57,7 @@ export default function Beluga({ nav, fishBoats }) {
   return (
     <div style={{ fontFamily: "'Hiragino Sans','Yu Gothic',sans-serif", background: "#F0F4F8", height: "100dvh", display: "flex", flexDirection: "column" }}>
       <Hdr title="⚓ ベルーガ" back={() => nav("home")} />
-      <iframe title="ベルーガ" src="/beluga/index.html" style={{ flex: 1, width: "100%", border: 0, minHeight: 0 }} />
+      <iframe title="ベルーガ" src="/beluga/index.html" allow="geolocation; screen-wake-lock" style={{ flex: 1, width: "100%", border: 0, minHeight: 0 }} />
     </div>
   );
 }
