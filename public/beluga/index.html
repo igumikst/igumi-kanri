@@ -233,6 +233,8 @@ const byDate=(a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.ti
 function parseDec(t){const m=/(-?\d+(?:\.\d+)?)\s*[,，\s]\s*(-?\d+(?:\.\d+)?)/.exec(t||'');if(!m)return null;const a=+m[1],b=+m[2];return(Math.abs(a)<=90&&Math.abs(b)<=180)?[a,b]:null}
 function parseLL(t){
   t=String(t||'');
+  const gm=/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(t)||/[?&](?:q|ll|query|destination)=(-?\d+(?:\.\d+)?)(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/i.exec(t)||/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(t);
+  if(gm&&Math.abs(+gm[1])<=90&&Math.abs(+gm[2])<=180)return[+gm[1],+gm[2]];
   if(!/[°′'″"NSEW度分秒]/i.test(t))return parseDec(t);
   const re=/([NSEW](?=\s*\d))?\s*(\d{1,3})\s*[°度:\-]\s*(\d{1,2}(?:\.\d+)?)\s*(?:['′分:\-]\s*(\d{1,2}(?:\.\d+)?)\s*["″秒]?)?\s*['′分]?\s*([NSEW](?!\d))?/gi;
   const v=[];let m;
@@ -407,7 +409,7 @@ const BASE={
   none:{name:'簡易',credit:''}
 };
 const SEAM={url:(z,x,y)=>`https://tiles.openseamap.org/seamark/${z}/${x}/${y}.png`,max:18};
-let LAYER=(()=>{try{const o=JSON.parse(localStorage.getItem('beluga.layer')||'null');return o&&BASE[o.base]?o:{base:'std',sea:true}}catch(e){return{base:'std',sea:true}}})();
+let LAYER=(()=>{try{const o=JSON.parse(localStorage.getItem('beluga.layer')||'null');return o&&BASE[o.base]?o:{base:'google',sea:true}}catch(e){return{base:'google',sea:true}}})();
 const saveLayer=()=>{try{localStorage.setItem('beluga.layer',JSON.stringify(LAYER))}catch(e){}};
 const TC=new Map();let tcDraw=0;
 function getTile(url){
@@ -603,7 +605,7 @@ function showCard(){
 }
 let pickDone=null;
 function pickLocation(init,done){
-  closeSheet();if(LAYER.base==='google'){LAYER.base='std';saveLayer();noteUpd();gmApply()}pickDone=done;M.pick=true;setTab('map');S.sel=[];$('#mapcard').classList.remove('on');
+  closeSheet();M.prevBase=null;if(LAYER.base==='google'){M.prevBase='google';LAYER.base='std';noteUpd();gmApply()}pickDone=done;M.pick=true;setTab('map');S.sel=[];$('#mapcard').classList.remove('on');
   $('#pickbar').classList.add('on');$('#fab').style.display='none';$('#mtop').style.display='none';
   if(init){M.lat=init[0];M.lon=init[1];if(M.z<10)M.z=11}
   requestAnimationFrame(()=>{resize();updPick()});
@@ -611,7 +613,7 @@ function pickLocation(init,done){
 function updPick(){if(!M.pick)return;const[lo,la]=fromScr(M.W/2,M.H/2);$('#picktxt').textContent='地図を動かして十字を合わせてね　'+la.toFixed(5)+', '+lo.toFixed(5);draw()}
 function endPick(ok){
   const[lo,la]=fromScr(M.W/2,M.H/2);M.pick=null;$('#pickbar').classList.remove('on');$('#fab').style.display='';$('#mtop').style.display='';
-  const f=pickDone;pickDone=null;draw();if(f)f(ok?[+la.toFixed(5),+lo.toFixed(5)]:null);
+  const f=pickDone;pickDone=null;if(M.prevBase){LAYER.base=M.prevBase;M.prevBase=null;noteUpd();gmApply()}else draw();if(f)f(ok?[+la.toFixed(5),+lo.toFixed(5)]:null);
 }
 
 /* ---------- 位置情報・航跡・ポイント ---------- */
@@ -748,7 +750,7 @@ function openPoint(src){
       f.ll=h('input',{type:'text',value:d.ll,placeholder:'35.1234, 139.6120',inputmode:'text',class:'grow'}),
       h('button',{class:'btn ghost',type:'button',style:'white-space:nowrap',onclick:async()=>{try{const m=await getPos();f.ll.value=m.lat.toFixed(5)+', '+m.lon.toFixed(5)}catch(e){toast(gpsMsg(e))}}},'📍いま'),
       h('button',{class:'btn ghost',type:'button',style:'white-space:nowrap',onclick:()=>{collect();pickLocation(parseLL(d.ll),ll=>{if(ll)d.ll=ll[0]+', '+ll[1];openPoint(d)})}},'地図で選ぶ')),
-      '「35.1234, 139.6120」でも「35°07.400′N 139°36.700′E」（度分）でも入れられるよ'),
+      '「35.1234, 139.6120」でも、度分（35°07.400′N 139°36.700′E）でも、Googleマップで開いたときのURLを貼っても入れられるよ'),
     h('div',{class:'two'},fld('水深 m',f.dep=inp('number',d.depthM,{inputmode:'decimal'})),fld('底質',f.bot=sel(['','砂','泥','砂泥','砂利','岩','岩礁・根','貝殻'],d.bottom))),
     fld('教えてくれた人・情報元',f.from=inp('text',d.from,{placeholder:'例：マリーナの○○さん'})),
     fld('メモ',f.note=h('textarea',{placeholder:'潮向き・アンカーの打ち方・狙える魚など'},d.note)));
