@@ -16,6 +16,7 @@ import Analytics from "./pages/Analytics";
 import AI from "./pages/AI";
 import Board from "./pages/Board";
 import Fishing from "./pages/Fishing";
+import Beluga from "./pages/Beluga";
 import AutoEdit from "./pages/AutoEdit";
 import CallsPage from "./pages/CallsPage";
 import BlockedNumbers from "./pages/BlockedNumbers";
@@ -235,6 +236,7 @@ export default function App() {
   if (page === "analytics") return <Analytics {...commonProps} />;
   if (page === "ai") return <AI {...commonProps} aiMsgs={aiMsgs} setAiMsgs={setAiMsgs} aiInput={aiInput} setAiInput={setAiInput} />;
   if (page === "board") return <Board {...commonProps} boardPosts={boardPosts} setBoardPosts={setBoardPosts} boardComments={boardComments} setBoardComments={setBoardComments} />;
+  if (page === "beluga") return <Beluga nav={nav} fishBoats={fishBoats} />;
   if (page === "fishing") return <Fishing {...commonProps} fishBoats={fishBoats} saveFishBoats={saveFishBoats} />;
   if (page === "autoedit") return <AutoEdit {...commonProps} />;
   if (page === "calls") return <CallsPage {...commonProps} calls={calls} setCalls={setCalls} />;

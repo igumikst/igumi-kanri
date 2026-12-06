@@ -589,6 +589,7 @@ export default function Home({ pjs, submittedQuotes, wonQuotes, cos, tks, links,
           <div style={sectionTitle}>設定・その他</div>
           {item("🤖 AI補助", () => drawerNav(() => nav("ai")))}
           {item("🎣 釣り情報", () => drawerNav(() => nav("fishing")))}
+          {item("⚓ ベルーガ", () => drawerNav(() => nav("beluga")))}
           {item("📗 使い方", () => drawerNav(() => nav("usermanual")))}
           {item("⚙️ 設定", () => drawerNav(() => nav("settings")))}
         </div>

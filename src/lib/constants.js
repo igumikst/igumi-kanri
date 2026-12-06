@@ -56,6 +56,7 @@ export const DEFAULT_TILE_CONF = [
   {key:"report",icon:"📋",label:"報告書作成",sub:"工事写真報告書",color:"#7C3AED",visible:true},
   {key:"board",icon:"📌",label:"社内掲示板",sub:"お知らせ・連絡",color:"#DC2626",visible:true},
   {key:"fishing",icon:"🎣",label:"釣り情報",sub:"天気・釣果・リンク",color:"#0284C7",visible:true},
+  {key:"beluga",icon:"⚓",label:"ベルーガ",sub:"船の管理・釣行日誌・釣果マップ",color:"#0E7490",visible:true},
   {key:"autoedit",icon:"🤖",label:"Auto-Edit",sub:"AIが自動でアプリを改修",color:"#6D28D9",visible:true},
   {key:"calls",icon:"📞",label:"電話受付",sub:"入電案件一覧",color:"#0EA5E9",visible:true},
   {key:"linesettings",icon:"📲",label:"LINE通知設定",sub:"キーワード・スタッフ管理",color:"#06B6D4",visible:true},
