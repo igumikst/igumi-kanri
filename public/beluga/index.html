@@ -687,9 +687,10 @@ async function recSave(r){
 async function recCheck(){
   const r=Store.lsGet(REC_KEY);if(!r||!r.pts||G.rec)return;
   if(Date.now()-r.start>48*36e5||r.pts.length<2){Store.lsSet(REC_KEY,null);return}
-  if(await ask('前回の航跡が途中のまま残ってるよ。続きから記録する？（「やめる」を押すと、そのままにしておくよ）','続きから記録','btn-ok')){
+  if(await ask('前回の航跡が途中のまま残ってるよ。続きから記録する？（「やめる」を押すと、ここまでを保存して終わるよ。ほとんど動いてないときは、捨てるよ）','続きから記録','btn-ok')){
     G.rec=r;G.follow=true;recRun();setTab('map');
-  }
+  }else if(r.dist>=100&&r.pts.length>=2)await recSave(r);
+  else Store.lsSet(REC_KEY,null);
 }
 function trackCard(k){
   const sec=Math.max(1,(k.end-k.start)/1000),avg=(k.distNm||0)/(sec/3600),hm_=x=>{const t=new Date(x);return p2(t.getHours())+':'+p2(t.getMinutes())};
