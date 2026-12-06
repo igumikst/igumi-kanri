@@ -220,7 +220,8 @@ const gmaps=(lat,lon)=>`https://www.google.com/maps?q=${lat},${lon}`;
 function toast(t){const e=h('div',{class:'toast'},t);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function ask(msg,ok='削除する'){return new Promise(res=>{const done=v=>{e.remove();res(v)};const e=h('div',{class:'ask'},h('div',null,h('p',null,msg),h('div',{class:'row'},h('button',{class:'btn ghost',style:'flex:1',onclick:()=>done(false)},'やめる'),h('button',{class:'btn danger',style:'flex:1',onclick:()=>done(true)},ok))));document.body.append(e)})}
 function viewPhoto(src){const e=h('div',{class:'lb',onclick:()=>e.remove()},h('img',{src,alt:''}));document.body.append(e)}
-let AD=null; // IGUMI管理アプリ(親ページ)から渡される保存先。無いときは単体で動く
+let AD=null,LOCAL_ONLY=false; // IGUMI管理アプリ(親ページ)から渡される保存先。無いときは単体で動く
+const useDB=()=>!!AD&&!LOCAL_ONLY;
 const pSrc=p=>p.path?(AD?AD.urlFor(p.path):''):p.id?'/_blob/'+p.id:(p.d||'');
 const SPECIES=['マダイ','チダイ','クロダイ','シーバス','ヒラメ','マゴチ','アジ','サバ','イワシ','イサキ','カサゴ','メバル','アイナメ','キジハタ','アオリイカ','ヤリイカ','マルイカ','スルメイカ','タコ','タチウオ','ブリ','イナダ','ワラサ','カンパチ','ヒラマサ','サワラ','カツオ','シロギス','カワハギ','ホウボウ','アマダイ','キンメダイ','ムツ','イシダイ','ハタ','ショウサイフグ','トラフグ','ウマヅラハギ','クロムツ','マハタ','ソウダガツオ','シイラ'];
 const PAL=['#c94f1d','#0e8c8a','#b8860b','#4f8a1e','#2368a2','#9c2f6b','#d17a00','#6a4c93','#168f6e','#b3202f','#3d5a80','#7e5a9b'];
@@ -236,16 +237,16 @@ const Store={db:null,assets:null,dl:null,
     obj=JSON.parse(JSON.stringify(obj));
     if(col==='cfg')S.cfg[obj.id]=obj;else{const a=S[col],i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj;}
     try{
-      if(AD){const r=await AD.put(col,obj.id,obj);if(r&&r.error)throw new Error(r.error)}
+      if(useDB()){const r=await AD.put(col,obj.id,obj);if(r&&r.error)throw new Error(r.error)}
       else if(this.db)await this.db.doc(col+'/'+obj.id).set(obj);
       else if(!this.lsSet(col,col==='cfg'?S.cfg:S[col]))throw new Error('quota');
-    }catch(e){toast('保存できなかったよ（'+(AD||this.db?'通信か権限を確認してね':'端末の容量不足')+'）');return false}
+    }catch(e){toast('保存できなかったよ（'+(useDB()||this.db?'通信か権限を確認してね':'端末の容量不足')+'）');return false}
     return true;
   },
   async del(col,id){
     const old=S[col].find(x=>x.id===id);
     S[col]=S[col].filter(x=>x.id!==id);
-    try{if(AD){const r=await AD.del(col,id,old);if(r&&r.error)throw new Error(r.error)}else if(this.db)await this.db.doc(col+'/'+id).delete();else this.lsSet(col,S[col]);}catch(e){toast('削除できなかったよ')}
+    try{if(useDB()){const r=await AD.del(col,id,old);if(r&&r.error)throw new Error(r.error)}else if(this.db)await this.db.doc(col+'/'+id).delete();else this.lsSet(col,S[col]);}catch(e){toast('削除できなかったよ')}
   }
 };
 function rowsOf(snap){
@@ -255,7 +256,12 @@ function rowsOf(snap){
 async function initAdapter(){
   S.mode='db';
   const res=await AD.load();
-  if(res.error){S.mode='error';S.err=res.error;refresh(true);return}
+  if(res.error){
+    // 保存先(SQL)がまだ無いとき: この端末だけに保存して、画面は試せるようにする(遊漁船は親の登録をそのまま使う)
+    LOCAL_ONLY=true;S.mode='error';S.err=res.error;
+    for(const c of['trips','catches','maint'])S[c]=Store.lsGet(c)||[];S.cfg=Store.lsGet('cfg')||{};
+    S.charters=AD.charters().map(b=>({id:b.id,name:b.name,port:b.port,target:'',phone:'',url:b.chowari||'',url2:b.blog||'',note:''}));
+    refresh(true);return}
   for(const r of res.rows){
     if(!r.data||r.data.deleted)continue;
     const o=Object.assign({},r.data,{id:r.id});
@@ -331,7 +337,7 @@ async function addPhotos(files,d,after){
         if(ex.dt){const m=/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2})/.exec(ex.dt);if(m){d.date=`${m[1]}-${m[2]}-${m[3]}`;d.time=`${m[4]}:${m[5]}`;used=true}}
         if(ex.lat!=null&&!(d.ll||'').trim()){d.ll=ex.lat+', '+ex.lon;used=true}
       }
-      if(AD){const r=await shrink(f,1600,.82);d.photos.push({path:await AD.upload(r.blob)})}
+      if(useDB()){const r=await shrink(f,1600,.82);d.photos.push({path:await AD.upload(r.blob)})}
       else if(Store.assets){const r=await shrink(f,1600,.82);const up=await Store.assets.upload(r.blob);d.photos.push({id:up.id})}
       else{const r=await shrink(f,640,.6);d.photos.push({d:r.url})}
     }catch(e){toast('写真を追加できなかったよ')}
@@ -350,7 +356,7 @@ function setTab(t){
 }
 function refresh(first){
   const bd=$('#badge');
-  bd.textContent=S.mode==='db'?'共有保存':S.mode==='local'?'この端末のみ':S.mode==='error'?'準備中':'読み込み中';bd.classList.toggle('warn',S.mode==='local');
+  bd.textContent=S.mode==='db'?'共有保存':S.mode==='local'?'この端末のみ':S.mode==='error'?'おためし中':'読み込み中';bd.classList.toggle('warn',S.mode==='local'||S.mode==='error');
   const b=S.cfg.boat||{};$('#ttl').textContent='⚓ '+(b.name||'ベルーガ');
   if(!S.fitted&&S.mode!=='pending'){const pts=S.catches.filter(hasLL);if(pts.length){fit(pts);S.fitted=true}else if(typeof b.lat==='number'){M.lat=b.lat;M.lon=b.lon;M.z=10;S.fitted=true}}
   mapUI();draw();
@@ -615,7 +621,7 @@ function renderHome(){
   let over=items().map(dueInfo).filter(i=>i.st==='over').length;
   [b.inspectionDue,b.insuranceDue].forEach(d=>{if(d&&daysTo(td,d)<0)over++});
   const fileIn=h('input',{type:'file',accept:'image/*',style:'display:none',onchange:async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-    try{let p;if(AD){const r=await shrink(f,1800,.85);p={path:await AD.upload(r.blob)}}else if(Store.assets){const r=await shrink(f,1800,.85);const up=await Store.assets.upload(r.blob);p={id:up.id}}else{const r=await shrink(f,900,.7);p={d:r.url}}
+    try{let p;if(useDB()){const r=await shrink(f,1800,.85);p={path:await AD.upload(r.blob)}}else if(Store.assets){const r=await shrink(f,1800,.85);const up=await Store.assets.upload(r.blob);p={id:up.id}}else{const r=await shrink(f,900,.7);p={d:r.url}}
       if(await Store.put('cfg',{id:'home',hero:p}))renderHome()}catch(x){toast('写真を変更できなかったよ')}}});
   const tile=(t,big,sub,tab,cls)=>h('button',{class:'tile',onclick:()=>setTab(tab)},h('span',{class:'tt'},t),h('span',{class:'tb '+(cls||'')},big),h('span',{class:'ts'},sub));
   const hrs=curHours();
@@ -623,7 +629,7 @@ function renderHome(){
     h('div',{class:'hero'},hero?h('img',{src:pSrc(hero),alt:b.name||'ベルーガ'}):h('div',{class:'hero-empty'},'ベルーガの写真を入れてね'),
       h('div',{class:'hero-ov'},h('div',{class:'hero-t'},b.name||'ベルーガ'),h('div',{class:'hero-s'},[b.type,b.port].filter(Boolean).join(' ・ ')||'　')),
       h('button',{class:'hero-b',onclick:()=>fileIn.click()},hero?'写真を変更':'＋写真'),fileIn),
-    S.mode==='error'?h('div',{class:'card',style:'border-color:var(--warn)'},h('b',null,'データの保存先がまだ準備できてないよ'),h('div',{class:'mut'},'Supabaseで beluga_docs のSQLを実行すると使えるようになる。')):null,
+    S.mode==='error'?h('div',{class:'card',style:'border-color:var(--warn)'},h('b',null,'おためし中（この端末だけに保存）'),h('div',{class:'mut'},'共有の保存先はまだ準備中。SQLを実行すると、みんなで共有できるようになる。いま入れた記録は、そのときには引き継がれないよ。')):null,
     h('div',{class:'tiles'},
       tile('釣行日誌',ty+'回',last?'最新 '+fmtDate(last.date):yr+'年の釣行','log'),
       tile('釣果マップ',S.catches.length+'件','位置つき '+S.catches.filter(hasLL).length+'件','map'),
