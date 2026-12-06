@@ -379,7 +379,7 @@ function refresh(first){
   const bd=$('#badge');
   bd.textContent=S.mode==='db'?'共有保存':S.mode==='local'?'この端末のみ':S.mode==='error'?'おためし中':'読み込み中';bd.classList.toggle('warn',S.mode==='local'||S.mode==='error');
   const b=S.cfg.boat||{};$('#ttl').textContent='⚓ '+(b.name||'ベルーガ');
-  if(!S.fitted&&S.mode!=='pending'){const pts=[...S.catches.filter(hasLL),...S.points];if(pts.length){fit(pts);S.fitted=true}else if(typeof b.lat==='number'){M.lat=b.lat;M.lon=b.lon;M.z=10;S.fitted=true}}
+  if(!S.fitted&&S.mode!=='pending'){const pts=[...S.catches.filter(hasLL),...S.points,...S.tracks.flatMap(k=>(k.pts||[]).filter((_,i)=>i%10===0).map(q=>({lat:q[0],lon:q[1]}))),homePort()];fit(pts);S.fitted=true}
   mapUI();draw();
   if(first&&!S.recChecked){S.recChecked=true;setTimeout(recCheck,600)}
   if(S.tab==='home')renderHome();if(S.tab==='log')renderLog();if(S.tab==='maint')renderMaint();
@@ -393,6 +393,9 @@ const ilon=x=>x*360-180;
 const ilat=y=>{const n=Math.PI*(1-2*y);return 180/Math.PI*Math.atan(.5*(Math.exp(n)-Math.exp(-n)))};
 const SC=()=>256*Math.pow(2,M.z);
 const clampZ=z=>Math.max(4,Math.min(17,z));
+// 母港(船の情報に位置が入っていないときは、湘南サニーサイドマリーナ(横須賀市芦名)の住所からの、だいたいの位置)
+const HOME_PORT={name:'湘南サニーサイドマリーナ',lat:35.2303,lon:139.6036};
+const homePort=()=>{const b=S.cfg.boat;return b&&typeof b.lat==='number'&&typeof b.lon==='number'?b:HOME_PORT};
 /* ---------- 実際の地図(タイル) ---------- */
 const BASE={
   std:{name:'地図',url:(z,x,y)=>`https://cyberjapandata.gsi.go.jp/xyz/std/${z}/${x}/${y}.png`,max:18,credit:'地図: 国土地理院'},
@@ -512,8 +515,9 @@ function draw(){
   for(const[n,la,lo,mz]of PLACES)if(M.z>=mz){const[x,y]=toScr(lo,la);lab(n,x,y,'12px sans-serif',col('--lbl'),col('--land'))}
   }
   // 母港
-  const bt=S.cfg.boat;
-  if(bt&&typeof bt.lat==='number'){const[x,y]=toScr(bt.lon,bt.lat);g.fillStyle=col('--acc');g.beginPath();g.arc(x,y,12,0,7);g.fill();g.fillStyle=col('--acc-ink');g.font='14px sans-serif';g.textAlign='center';g.fillText('⚓',x,y+1)}
+  const bt=homePort();
+  if(bt&&typeof bt.lat==='number'){const[x,y]=toScr(bt.lon,bt.lat);g.fillStyle=col('--acc');g.beginPath();g.arc(x,y,12,0,7);g.fill();g.fillStyle=col('--acc-ink');g.font='14px sans-serif';g.textAlign='center';g.fillText('⚓',x,y+1);
+    if(M.z>=9){const nm=bt===HOME_PORT?HOME_PORT.name:(bt.port||'母港');g.font='bold 12px sans-serif';g.lineWidth=3;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText(nm,x,y+24);g.fillStyle=col('--ink');g.fillText(nm,x,y+24)}}
   // 航跡
   if(S.show.tracks){
     g.lineJoin='round';g.lineCap='round';
