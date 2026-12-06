@@ -360,7 +360,7 @@ async function addPhotos(files,d,after){
       if(useDB()){const r=await shrink(f,1600,.82);d.photos.push({path:await AD.upload(r.blob)})}
       else if(Store.assets){const r=await shrink(f,1600,.82);const up=await Store.assets.upload(r.blob);d.photos.push({id:up.id})}
       else{const r=await shrink(f,640,.6);d.photos.push({d:r.url})}
-    }catch(e){toast('写真を追加できなかったよ')}
+    }catch(e){console.error(e);toast('写真を追加できなかったよ（'+((e&&(e.message||e.error))||'原因不明')+'）')}
   }
   after();if(used)toast('写真から日時・位置を入力したよ');
 }
@@ -822,7 +822,7 @@ function renderHome(){
   [b.inspectionDue,b.insuranceDue].forEach(d=>{if(d&&daysTo(td,d)<0)over++});
   const fileIn=h('input',{type:'file',accept:'image/*',style:'display:none',onchange:async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
     try{let p;if(useDB()){const r=await shrink(f,1800,.85);p={path:await AD.upload(r.blob)}}else if(Store.assets){const r=await shrink(f,1800,.85);const up=await Store.assets.upload(r.blob);p={id:up.id}}else{const r=await shrink(f,900,.7);p={d:r.url}}
-      if(await Store.put('cfg',{id:'home',hero:p}))renderHome()}catch(x){toast('写真を変更できなかったよ')}}});
+      if(await Store.put('cfg',{id:'home',hero:p}))renderHome()}catch(x){console.error(x);toast('写真を変更できなかったよ（'+((x&&(x.message||x.error))||'原因不明')+'）')}}});
   const tile=(t,big,sub,tab,cls)=>h('button',{class:'tile',onclick:()=>tab==='pts'?openPointList():setTab(tab)},h('span',{class:'tt'},t),h('span',{class:'tb '+(cls||'')},big),h('span',{class:'ts'},sub));
   const hrs=curHours();
   const yTk=S.tracks.filter(k=>(k.date||'').startsWith(yr)),yNm=yTk.reduce((a,k)=>a+(k.distNm||0),0);
