@@ -52,7 +52,8 @@ export default function App() {
   // tel:発信からの復帰(consumeResumePage)があれば、それを優先する。
   // この初期値はuseStateの初期化関数として一度だけ評価されるため、画面幅を後で変えても
   // 再評価されない(ユーザーがnav("home")を選んだ後に勝手にページが切り替わることもない)
-  const [page, setPage] = useState(() => consumeResumePage() || (window.innerWidth >= 768 ? "projects" : "home"));
+  // ベルーガ専用の入り口(/?page=beluga)。ブックマークや仲間への共有用。この印があるときだけ、最初にベルーガを開く
+  const [page, setPage] = useState(() => consumeResumePage() || (new URLSearchParams(window.location.search).get("page") === "beluga" ? "beluga" : window.innerWidth >= 768 ? "projects" : "home"));
   const [cos, setCos] = useState([]);
   const [pjs, setPjs] = useState([]);
   const [tks, setTks] = useState([]);
