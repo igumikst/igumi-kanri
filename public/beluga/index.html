@@ -43,6 +43,8 @@ nav.tabs button.on{color:var(--acc);font-weight:700}
     <style>
     #v-map{padding:0;overflow:hidden;background:var(--sea)}
     #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+    #gm{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:var(--sea)}
+    .gmode #cv,.gmode .mtop .mrow,.gmode .mtop .legend,.gmode #zin,.gmode #zout,.gmode #zfit,.gmode #loc{display:none!important}
     .mtop{position:absolute;left:8px;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
     .mtop>*{pointer-events:auto}
     .mrow{display:flex;gap:6px;align-items:center}
@@ -71,6 +73,7 @@ nav.tabs button.on{color:var(--acc);font-weight:700}
     .empty{color:var(--mut);text-align:center;padding:26px 12px}
     </style>
     <canvas id="cv"></canvas>
+    <iframe id="gm" title="Googleマップ" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
     <div class="mtop" id="mtop">
       <div class="mrow" style="flex-wrap:wrap"><select class="pill" id="fyear" aria-label="年"></select><span class="pill" id="fcount"></span><button class="pill tg on" id="tgT">🧭 航跡</button><button class="pill tg on" id="tgP">⚓ ポイント</button></div>
       <div class="hud" id="hud" style="display:none"><span class="grow" id="hudt"></span><button class="btn sm" id="hudstop">■ 終了</button></div>
@@ -379,7 +382,7 @@ function refresh(first){
   const bd=$('#badge');
   bd.textContent=S.mode==='db'?'共有保存':S.mode==='local'?'この端末のみ':S.mode==='error'?'おためし中':'読み込み中';bd.classList.toggle('warn',S.mode==='local'||S.mode==='error');
   const b=S.cfg.boat||{};$('#ttl').textContent='⚓ '+(b.name||'ベルーガ');
-  if(!S.fitted&&S.mode!=='pending'){const pts=[...S.catches.filter(hasLL),...S.points,...S.tracks.flatMap(k=>(k.pts||[]).filter((_,i)=>i%10===0).map(q=>({lat:q[0],lon:q[1]}))),homePort()];fit(pts);S.fitted=true}
+  if(!S.fitted&&S.mode!=='pending'){const pts=[...S.catches.filter(hasLL),...S.points,...S.tracks.flatMap(k=>(k.pts||[]).filter((_,i)=>i%10===0).map(q=>({lat:q[0],lon:q[1]}))),homePort()];fit(pts);S.fitted=true;if(LAYER.base==='google')gmSync()}
   mapUI();draw();
   if(first&&!S.recChecked){S.recChecked=true;setTimeout(recCheck,600)}
   if(S.tab==='home')renderHome();if(S.tab==='log')renderLog();if(S.tab==='maint')renderMaint();
@@ -400,6 +403,7 @@ const homePort=()=>{const b=S.cfg.boat;return b&&typeof b.lat==='number'&&typeof
 const BASE={
   std:{name:'地図',url:(z,x,y)=>`https://cyberjapandata.gsi.go.jp/xyz/std/${z}/${x}/${y}.png`,max:18,credit:'地図: 国土地理院'},
   photo:{name:'航空写真',url:(z,x,y)=>`https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/${z}/${x}/${y}.jpg`,max:18,credit:'写真: 国土地理院'},
+  google:{name:'Googleマップ',credit:''},
   none:{name:'簡易',credit:''}
 };
 const SEAM={url:(z,x,y)=>`https://tiles.openseamap.org/seamark/${z}/${x}/${y}.png`,max:18};
@@ -476,6 +480,7 @@ function fit(pts){
   M.z=clampZ(Math.min(Math.log2(W*.7/(Math.max(b-a,1e-6)*256)),Math.log2(H*.5/(Math.max(d-c,1e-6)*256)),12));draw();
 }
 function draw(){
+  if(LAYER.base==='google'&&!M.pick)return;
   const cv=$('#cv');if(!M.W||S.tab!=='map'&&!M.pick)return;
   const g=cv.getContext('2d'),cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue(n).trim();
   g.setTransform(M.dpr,0,0,M.dpr,0,0);g.fillStyle=col('--sea');g.fillRect(0,0,M.W,M.H);
@@ -572,7 +577,7 @@ function initMapEvents(){
     try{const m=await getPos();G.follow=true;gpsOn();M.lat=m.lat;M.lon=m.lon;if(M.z<12)M.z=13;updLoc();draw()}catch(e){toast(gpsMsg(e))}
   };
   $('#ptl').onclick=()=>openPointList('anchor');
-  $('#lyr').onclick=openLayerSheet;noteUpd();
+  $('#lyr').onclick=openLayerSheet;noteUpd();gmApply();
   $('#tgT').onclick=()=>{S.show.tracks=!S.show.tracks;tgUpd();draw()};
   $('#tgP').onclick=()=>{S.show.points=!S.show.points;tgUpd();draw()};
   $('#bRec').onclick=()=>G.rec?recStop():recStart();$('#hudstop').onclick=recStop;
@@ -598,7 +603,7 @@ function showCard(){
 }
 let pickDone=null;
 function pickLocation(init,done){
-  closeSheet();pickDone=done;M.pick=true;setTab('map');S.sel=[];$('#mapcard').classList.remove('on');
+  closeSheet();if(LAYER.base==='google'){LAYER.base='std';saveLayer();noteUpd();gmApply()}pickDone=done;M.pick=true;setTab('map');S.sel=[];$('#mapcard').classList.remove('on');
   $('#pickbar').classList.add('on');$('#fab').style.display='none';$('#mtop').style.display='none';
   if(init){M.lat=init[0];M.lon=init[1];if(M.z<10)M.z=11}
   requestAnimationFrame(()=>{resize();updPick()});
@@ -693,14 +698,17 @@ function trackCard(k){
       h('button',{class:'btn sm danger',onclick:async()=>{if(await ask('この航跡を削除する？')){await Store.del('tracks',k.id);S.selT=null;refresh();openTrip(k.tripId)}}},'削除')));
 }
 function showTrack(k){S.selT=k.id;S.show.tracks=true;setTab('map');tgUpd();fit(k.pts.map(q=>({lat:q[0],lon:q[1]})))}
+function gmSync(){const f=$('#gm');if(!f)return;const z=Math.round(Math.max(5,Math.min(18,M.z)));f.src='https://maps.google.com/maps?q='+M.lat.toFixed(5)+','+M.lon.toFixed(5)+'&z='+z+'&hl=ja&output=embed'}
+function gmApply(){const on=LAYER.base==='google',v=$('#v-map'),f=$('#gm');if(!v||!f)return;v.classList.toggle('gmode',on);f.style.display=on?'block':'none';if(on)gmSync();else f.removeAttribute('src');if(!on)draw()}
 function noteUpd(){
   const e=$('#mnote');if(!e)return;
+  if(LAYER.base==='google'){e.textContent='Googleマップ（表示だけ）。ポイント・航跡・現在地は出ないよ。「🗺」で戻せる';return}
   e.textContent=LAYER.base==='none'?'簡易の海岸線。実際の地図は「🗺」で切り替えられるよ':[BASE[LAYER.base].credit,LAYER.sea?'海の標識: OpenSeaMap':''].filter(Boolean).join(' / ')+'（海の上の目安。航海は海図で確認してね）';
 }
 function openLayerSheet(){
   const box=h('div',null),paint=()=>{
     box.replaceChildren(
-      fld('地図の種類',h('div',{class:'seg'},...Object.keys(BASE).map(k=>h('button',{class:LAYER.base===k?'on':'',onclick:()=>{LAYER.base=k;saveLayer();paint();noteUpd();draw()}},BASE[k].name)))),
+      fld('地図の種類',h('div',{class:'seg'},...Object.keys(BASE).map(k=>h('button',{class:LAYER.base===k?'on':'',onclick:()=>{LAYER.base=k;saveLayer();paint();noteUpd();gmApply();draw()}},BASE[k].name)))),
       fld('海の標識（灯台・ブイ・航路など）',h('div',{class:'seg'},h('button',{class:LAYER.sea?'on':'',onclick:()=>{LAYER.sea=true;saveLayer();paint();noteUpd();draw()}},'表示'),h('button',{class:LAYER.sea?'':'on',onclick:()=>{LAYER.sea=false;saveLayer();paint();noteUpd();draw()}},'非表示'))),
       h('div',{class:'mut',style:'font-size:12.5px'},'電波がないと、地図が読み込めないことがあるよ（その間は簡易の海岸線が出る）。地図は国土地理院、海の標識はOpenSeaMapのデータ。航海の判断には、正式な海図や航海計器を使ってね。'));
   };
@@ -716,7 +724,7 @@ function pointRow(q){
     h('div',{class:'grow'},h('b',null,q.name||k.label),h('div',{class:'mut',style:'font-size:12.5px'},[q.depthM!==''&&q.depthM!=null?'水深'+q.depthM+'m':'',q.bottom,q.from&&'情報元 '+q.from].filter(Boolean).join(' ・ ')||'　')),
     d?h('span',{class:'tag'},d):null);
 }
-function goPoint(q){closeSheet();setTab('map');M.lat=q.lat;M.lon=q.lon;M.z=Math.max(M.z,12);S.selP=q.id;S.sel=[];$('#mapcard').classList.remove('on');$('#fab').style.display='';draw();showPoint(q)}
+function goPoint(q){closeSheet();setTab('map');M.lat=q.lat;M.lon=q.lon;M.z=Math.max(M.z,12);S.selP=q.id;S.sel=[];$('#mapcard').classList.remove('on');$('#fab').style.display='';if(LAYER.base==='google')gmSync();draw();showPoint(q)}
 function showPoint(q){
   const k=PK[q.kind]||PK.other;
   const rows=[['種類',k.icon+' '+k.label],['水深',q.depthM!==''&&q.depthM!=null?q.depthM+' m':''],['底質',q.bottom],['情報元',q.from],['現在地から',distInfo(q)]].filter(x=>x[1]);
