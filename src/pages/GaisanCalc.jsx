@@ -172,6 +172,11 @@ export default function GaisanCalc({ cust, pp, nav }) {
   // 消費税は見積書と同じ決まり(10%・1円未満切り捨て)で計算して、ズレを無くす
   const tax = roundBy(TAX_ROUNDING, (subtotal * TAX_RATE_PERCENT) / 100);
   const taxIncl = subtotal + tax;
+  // 概算は「幅」で伝える(損しないよう、税抜を四捨五入で万に丸め、上に+1万)。虎生の指示 2026-12-08
+  // 例: 税抜31,000 → 3万〜4万円 / 48,000 → 5万〜6万円
+  const rangeLow = subtotal > 0 ? Math.round(subtotal / 10000) * 10000 : 0;
+  const rangeHigh = rangeLow + 10000;
+  const rangeText = subtotal <= 0 ? "" : rangeLow === 0 ? "1万円以内" : `${rangeLow / 10000}万〜${rangeHigh / 10000}万円`;
 
   const copyText = async () => {
     // 項目ごとの金額は入れない(トータルだけ)
@@ -185,10 +190,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
       ...(propName.trim() ? [propName.trim()] : []),
       "",
       ...lines,
-      `税抜 ${yen(subtotal)}`,
       "",
-      `消費税(${TAX_RATE_PERCENT}%) ${yen(tax)}`,
-      `税込 ${yen(taxIncl)}`,
+      `概算 ${rangeText}`,
       ...(memo.trim() ? ["", "【備考】", memo.trim()] : []),
     ].join("\n");
     const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1800); };
@@ -365,15 +368,11 @@ export default function GaisanCalc({ cust, pp, nav }) {
                 )}
                 <div style={{ paddingTop: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>{mode === "restore" ? "税抜(基本料金込み)" : `税抜(${picked.length}項目${feeTotal > 0 ? "・工事費込み" : ""})`}</span>
-                    <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{yen(subtotal)}</span>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>概算の目安{mode === "restore" ? "(基本料金込み)" : ""}</span>
+                    <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{rangeText}</span>
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280", marginBottom: 2 }}>
-                    <span>消費税({TAX_RATE_PERCENT}%)</span><span>{yen(tax)}</span>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B7280" }}>
-                    <span>合計(税込)</span><span style={{ fontWeight: 700 }}>{yen(taxIncl)}</span>
-                  </div>
+                  {/* 社内用の正確な数字(お客様には見せない・丸めの確認用)。金額を隠す対応のときに扱いを決める */}
+                  <div style={{ fontSize: 11, color: "#9CA3AF", textAlign: "right" }}>社内用:税抜 {yen(subtotal)}・税込 {yen(taxIncl)}</div>
                 </div>
                 {/* あくまで概算の注意(金額のすぐ下に出す) */}
                 <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700, textAlign: "center" }}>
