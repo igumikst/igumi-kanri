@@ -680,7 +680,7 @@ export default function Home({ pjs, submittedQuotes, wonQuotes, cos, tks, links,
         />
       )}
       <FeatureCard
-        icon="🔧" title="復旧工事の概算" desc="使った材料から、復旧の金額をその場で概算" bg="#fdf6e7" accent="#D97706"
+        icon="🔧" title="復旧工事の概算 🚧作成中" desc="作成中です。まだ使わないでください" bg="#fdf6e7" accent="#D97706"
         onCardClick={() => nav("gaisan")}
         pills={[
           <Pill key="o" onClick={() => nav("gaisan")}>💰 概算を出す</Pill>,

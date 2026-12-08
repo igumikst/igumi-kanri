@@ -217,13 +217,18 @@ export default function GaisanCalc({ cust, pp, nav }) {
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <button onClick={() => nav("home")} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", borderRadius: 8, padding: "6px 12px", fontSize: 13, cursor: "pointer", fontWeight: 700 }}>←</button>
           <div style={{ flex: 1 }}>
-            <div style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>🔧 復旧工事の概算</div>
+            <div style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>🔧 復旧工事の概算 <span style={{ fontSize: 11, background: "rgba(255,255,255,0.25)", borderRadius: 6, padding: "2px 7px", fontWeight: 700 }}>🚧作成中</span></div>
             <div style={{ color: "rgba(255,255,255,0.85)", fontSize: 12, marginTop: 2, fontWeight: 600 }}>復旧作業の金額を算出するツールです</div>
           </div>
         </div>
       </div>
 
       <div style={{ padding: "16px 16px 40px", maxWidth: 560, margin: "0 auto" }}>
+        {/* 作成中のお知らせ(まだ本番運用しないため) */}
+        <div style={{ background: "#FEF3C7", border: "1.5px solid #FDE68A", borderRadius: 12, padding: "12px 14px", marginBottom: 12, color: "#92400E", fontWeight: 800, fontSize: 13, textAlign: "center" }}>
+          🚧 作成中です。まだ正式な金額には使わないでください
+        </div>
+
         {/* このツールの説明 */}
         <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.07)", marginBottom: 12, textAlign: "center" }}>
           <div style={{ fontSize: 13, color: "#374151", fontWeight: 700 }}>使った材料をタップして、上から順に進めてください</div>
