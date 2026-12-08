@@ -37,6 +37,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const [propName, setPropName] = useState(""); // 物件名(任意。コピー文の先頭に入る)
   const [memo, setMemo] = useState(""); // 備考(任意。コピー文の最後に入る)
   const [persons, setPersons] = useState(1); // 後日モードの人数(1 or 2)。これで基本料金が変わる
+  const [revealedSig, setRevealedSig] = useState(null); // 「金額を出す」を押したときの選択の記録。選択が変わると自動で隠れる(タップ中は出ない=一揮さんの条件)
 
   useEffect(() => {
     const load = async () => {
@@ -177,6 +178,9 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const rangeLow = subtotal > 0 ? Math.round(subtotal / 10000) * 10000 : 0;
   const rangeHigh = rangeLow + 10000;
   const rangeText = subtotal <= 0 ? "" : rangeLow === 0 ? "1万円以内" : `${rangeLow / 10000}万〜${rangeHigh / 10000}万円`;
+  // 「金額を出す」を押したときの選択と、今の選択が同じときだけ金額を表示。選択(材料・今日後日・人数)が変わると自動で隠れる
+  const selectionSig = useMemo(() => JSON.stringify([mode, persons, picked.map((p) => [p.key, p.qty])]), [mode, persons, picked]);
+  const revealed = revealedSig !== null && revealedSig === selectionSig;
 
   const copyText = async () => {
     // 項目ごとの金額は入れない(トータルだけ)
@@ -366,6 +370,8 @@ export default function GaisanCalc({ cust, pp, nav }) {
                     ⚠ {pickedFeeGroupNames.map((n, i) => <span key={i}>{i > 0 ? "と" : ""}「{n}」</span>)}の両方が選ばれています。<br />復旧工事はどちらか一方です。いまは工事費が2種類分ついて、金額が高くなっています。どちらかの材料を外してください
                   </div>
                 )}
+                {revealed ? (
+                  <>
                 <div style={{ paddingTop: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                     <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>概算の目安{mode === "restore" ? "(基本料金込み)" : ""}</span>
@@ -393,6 +399,13 @@ export default function GaisanCalc({ cust, pp, nav }) {
                   {copied ? "✅ コピーしました" : "📋 文章でコピー(LINEに貼れる形)"}
                 </button>
                 <div style={{ fontSize: 10, color: "#9CA3AF", marginTop: 6, textAlign: "center" }}>※概算です。正式な金額は見積書で出してください</div>
+                  </>
+                ) : (
+                  <button onClick={() => setRevealedSig(selectionSig)}
+                    style={{ width: "100%", marginTop: 12, padding: "16px", borderRadius: 12, border: "none", background: "#E07B39", color: "#fff", fontWeight: 900, fontSize: 16, cursor: "pointer" }}>
+                    💰 金額を出す
+                  </button>
+                )}
               </>
             ) : (
               <div style={{ padding: "16px 8px", textAlign: "center", color: "#9CA3AF", fontSize: 13 }}>
