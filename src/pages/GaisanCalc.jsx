@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "../lib/supabase";
-import { TAX_RATE_PERCENT, TAX_ROUNDING, roundBy } from "../lib/quoteExport/loadQuoteForExport";
 
 // 概算費用計算(現場用・2026-11-30)
 // お客さんに「だいたいいくら?」と聞かれたとき、現場の人がスマホで、その場で概算を出す画面。
@@ -14,7 +13,6 @@ import { TAX_RATE_PERCENT, TAX_ROUNDING, roundBy } from "../lib/quoteExport/load
 // 金額はあくまで概算: 正式な金額は見積書で出す前提(コピーする文章にもその一言を入れる)。
 
 const norm = (s) => (s == null ? "" : String(s)).normalize("NFKC").toLowerCase().replace(/\s+/g, "");
-const yen = (n) => "¥" + Math.round(Number(n) || 0).toLocaleString();
 const FEE_MARK = norm("漏水配管修繕工事費"); // この名前の項目は、グループの基本工事費
 // 2つのモード。survey=調査復旧(これまでの「概算に出す」を引き継ぐ) / restore=復旧のみ
 const MODES = [
@@ -170,9 +168,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const rawSubtotal = picked.reduce((s, p) => s + lineTotal(p), 0) + feeTotal;
   // 税抜の合計は、千円単位に切り上げる(虎生の指示 2026-11-30)。例: 23,100 → 24,000
   const subtotal = rawSubtotal > 0 ? Math.ceil(rawSubtotal / 1000) * 1000 : 0;
-  // 消費税は見積書と同じ決まり(10%・1円未満切り捨て)で計算して、ズレを無くす
-  const tax = roundBy(TAX_ROUNDING, (subtotal * TAX_RATE_PERCENT) / 100);
-  const taxIncl = subtotal + tax;
   // 概算は「幅」で伝える(損しないよう、税抜を四捨五入で万に丸め、上に+1万)。虎生の指示 2026-12-08
   // 例: 税抜31,000 → 3万〜4万円 / 48,000 → 5万〜6万円
   const rangeLow = subtotal > 0 ? Math.round(subtotal / 10000) * 10000 : 0;
@@ -377,8 +372,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
                     <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>概算の目安{mode === "restore" ? "(基本料金込み)" : ""}</span>
                     <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{rangeText}</span>
                   </div>
-                  {/* 社内用の正確な数字(お客様には見せない・丸めの確認用)。金額を隠す対応のときに扱いを決める */}
-                  <div style={{ fontSize: 11, color: "#9CA3AF", textAlign: "right" }}>社内用:税抜 {yen(subtotal)}・税込 {yen(taxIncl)}</div>
                 </div>
                 {/* あくまで概算の注意(金額のすぐ下に出す) */}
                 <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700, textAlign: "center" }}>
