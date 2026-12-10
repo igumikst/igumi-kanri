@@ -17,7 +17,7 @@ const Title = () => (
   <div style={{ textAlign: "center", marginBottom: 20 }}>
     <div style={{ fontSize: 34, marginBottom: 6 }}>🔐</div>
     <div style={{ fontWeight: 800, fontSize: 18, color: "#1A3A5C" }}>IGUMI OS</div>
-    <div style={{ fontSize: 12, color: "#9CA3AF", marginTop: 4 }}>名前とパスワードを入れてね</div>
+    <div style={{ fontSize: 12, color: "#9CA3AF", marginTop: 4 }}>IDとパスワードを入れてね</div>
   </div>
 );
 
@@ -49,7 +49,7 @@ function LoginScreen({ notice, onDone }) {
     <Shell>
       <Title />
       <form onSubmit={submit}>
-        <label style={labelStyle} htmlFor="igumi-login-name">名前</label>
+        <label style={labelStyle} htmlFor="igumi-login-name">ログインID</label>
         <input id="igumi-login-name" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           value={name} onChange={e => setName(e.target.value)} style={{ ...inputStyle, marginBottom: 14 }} />
         <label style={labelStyle} htmlFor="igumi-login-pw">パスワード</label>

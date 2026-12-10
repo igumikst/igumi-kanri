@@ -51,7 +51,7 @@ export default function Settings({ isPC, pp, nav, rpOpen, setRpOpen, SB_W, RP_W,
               <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{me.role === "admin" ? "管理者" : "一般"}</div>
             </div>
             <button
-              onClick={() => { if (window.confirm("ログアウトしますか?\n次に入るときは、名前とパスワードがもう一度いります。")) signOut(); }}
+              onClick={() => { if (window.confirm("ログアウトしますか?\n次に入るときは、IDとパスワードがもう一度いります。")) signOut(); }}
               style={{ padding: "8px 14px", borderRadius: 8, border: "1.5px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >ログアウト</button>
           </div>

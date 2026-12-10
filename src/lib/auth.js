@@ -1,5 +1,5 @@
 // ログイン(段階①)の共通ルール。
-// ログインの本体は Supabase のログイン機能(Auth)。名前 → 裏のID を名簿(staff)から引いて、パスワードで入る。
+// ログインの本体は Supabase のログイン機能(Auth)。ログインID → 裏のID(メール形式)を名簿(staff)から引いて、パスワードで入る。
 // 誕生日・暗証番号は、コードにも名簿にも置かない(Supabase Auth が、元に戻せない形で保管する)。
 import { supabase } from "./supabase";
 
@@ -21,7 +21,7 @@ export function toAuthSecret(raw) {
 }
 
 export const LOGIN_MESSAGES = {
-  bad: "名前かパスワードが違います",
+  bad: "IDかパスワードが違います",
   network: "通信できませんでした。電波を確認して、もう一度ためしてね",
   inactive: "このアカウントは使えません。管理者に聞いてね",
 };
