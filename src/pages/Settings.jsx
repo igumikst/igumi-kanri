@@ -1,5 +1,6 @@
 import { Hdr, LineIcon } from "../components/UI";
 import { PCSidebar, PCRightPanel, FloatLauncher } from "../components/Layout";
+import { useAuth } from "../lib/authContext";
 
 // 今後ここに設定項目を追加していく想定(第8弾テーマ26-2b)
 const SETTINGS_ITEMS = [
@@ -31,6 +32,7 @@ const SETTINGS_ITEMS = [
 
 export default function Settings({ isPC, pp, nav, rpOpen, setRpOpen, SB_W, RP_W, cust, pjs, submittedQuotes, wonQuotes, cos, tks, finFiles, tmplFiles, tileConf }) {
   const pending = (tks || []).filter(t => !t.done);
+  const { me, signOut } = useAuth(); // ログインなしで開いているとき(切り替え前)は me が null
 
   return (
     <div style={{ fontFamily: "'Hiragino Sans','Yu Gothic',sans-serif", background: "#F0F4F8", minHeight: "100vh", ...pp }}>
@@ -41,6 +43,19 @@ export default function Settings({ isPC, pp, nav, rpOpen, setRpOpen, SB_W, RP_W,
       <Hdr title="⚙️ 設定" back={() => nav("home")} />
 
       <div style={{ maxWidth: 720, margin: "0 auto", padding: isPC ? "32px 24px" : "16px 12px" }}>
+        {me && (
+          <div style={{ background: "#fff", borderRadius: 14, boxShadow: "0 1px 4px rgba(0,0,0,0.08)", padding: "14px 18px", marginBottom: 14, display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ fontSize: 24 }}>🔐</span>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 700, fontSize: 14, color: "#1F2937" }}>{me.display_name} さんでログイン中</div>
+              <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{me.role === "admin" ? "管理者" : "一般"}</div>
+            </div>
+            <button
+              onClick={() => { if (window.confirm("ログアウトしますか?\n次に入るときは、名前とパスワードがもう一度いります。")) signOut(); }}
+              style={{ padding: "8px 14px", borderRadius: 8, border: "1.5px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+            >ログアウト</button>
+          </div>
+        )}
         <div style={{ background: "#fff", borderRadius: 14, overflow: "hidden", boxShadow: "0 1px 4px rgba(0,0,0,0.08)" }}>
           {SETTINGS_ITEMS.map((item, i) => (
             <button
