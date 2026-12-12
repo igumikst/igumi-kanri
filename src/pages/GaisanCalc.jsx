@@ -186,7 +186,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
     // 項目ごとの金額は入れない(トータルだけ)
     const lines = [
       // 後日は「基本料金(人数ぶん)」が主役。金額は出さず、何名ぶんかだけ添える
-      ...(mode === "restore" ? [`・後日の復旧(${persons}名)`] : []),
+      ...(mode === "restore" ? [`・後日復旧工事(${persons}名)`] : []),
       ...picked.map((p) => `・${p.name}${p.spec ? `(${p.spec})` : ""} ×${Number(p.qty) || 0}${p.unit || ""}`),
     ];
     const text = [
