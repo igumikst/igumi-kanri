@@ -188,8 +188,9 @@ export default function GaisanCalc({ cust, pp, nav }) {
     const text = [
       "【概算のご案内】",
       ...(propName.trim() ? [propName.trim()] : []),
-      // 後日モードは、案件名の1行下に「後日復旧工事(人数)」を・なしで入れる(虎生の指示 2026-12-12)
-      ...(mode === "restore" ? [`後日復旧工事(${persons}名)`] : []),
+      // 案件名の1行下に、どちらの復旧かを・なしで入れる(虎生の指示 2026-12-12)
+      // 今日=調査時の復旧工事費 / 後日=後日復旧工事費(人数)
+      mode === "restore" ? `後日復旧工事費(${persons}名)` : "調査時の復旧工事費",
       "",
       ...lines,
       "",
