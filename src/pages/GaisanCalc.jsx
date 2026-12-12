@@ -374,7 +374,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
                   <>
                 <div style={{ paddingTop: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>概算の目安(税抜{mode === "restore" ? "・基本料金込み" : ""})</span>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>概算の目安(税抜)</span>
                     <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{rangeText}</span>
                   </div>
                   {/* 税込のおおよそ(社内の目安用)。お客様に伝えるのは税抜の幅 */}
