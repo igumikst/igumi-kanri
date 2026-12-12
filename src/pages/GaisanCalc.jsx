@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "../lib/supabase";
+import { TAX_RATE_PERCENT } from "../lib/quoteExport/loadQuoteForExport";
 
 // 概算費用計算(現場用・2026-11-30)
 // お客さんに「だいたいいくら?」と聞かれたとき、現場の人がスマホで、その場で概算を出す画面。
@@ -12,6 +13,7 @@ import { supabase } from "../lib/supabase";
 // 単価は社外に知られたくないため。合計の計算には使うので、データとしては読んでいる)。
 // 金額はあくまで概算: 正式な金額は見積書で出す前提(コピーする文章にもその一言を入れる)。
 
+const yen = (n) => "¥" + Math.round(Number(n) || 0).toLocaleString();
 const norm = (s) => (s == null ? "" : String(s)).normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const FEE_MARK = norm("漏水配管修繕工事費"); // この名前の項目は、グループの基本工事費
 // 2つのモード。survey=調査復旧(これまでの「概算に出す」を引き継ぐ) / restore=復旧のみ
@@ -173,6 +175,9 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const rangeLow = subtotal > 0 ? Math.round(subtotal / 10000) * 10000 : 0;
   const rangeHigh = rangeLow + 10000;
   const rangeText = subtotal <= 0 ? "" : rangeLow === 0 ? "1万円以内" : `${rangeLow / 10000}万〜${rangeHigh / 10000}万円`;
+  // 税込のおおよその額(社内の目安用・画面にだけ出す)。幅の上下に消費税を足しただけのざっくり値
+  const taxFactor = 1 + TAX_RATE_PERCENT / 100;
+  const taxInclText = subtotal <= 0 ? "" : rangeLow === 0 ? `税込だと約 ${yen(10000 * taxFactor)}以内` : `税込だと約 ${yen(rangeLow * taxFactor)}〜${yen(rangeHigh * taxFactor)}`;
   // 「金額を出す」を押したときの選択と、今の選択が同じときだけ金額を表示。選択(材料・今日後日・人数)が変わると自動で隠れる
   const selectionSig = useMemo(() => JSON.stringify([mode, persons, picked.map((p) => [p.key, p.qty])]), [mode, persons, picked]);
   const revealed = revealedSig !== null && revealedSig === selectionSig;
@@ -190,7 +195,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
       "",
       ...lines,
       "",
-      `概算 ${rangeText}`,
+      `概算 ${rangeText}(税抜)`,
       ...(memo.trim() ? ["", "【備考】", memo.trim()] : []),
     ].join("\n");
     const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1800); };
@@ -369,9 +374,11 @@ export default function GaisanCalc({ cust, pp, nav }) {
                   <>
                 <div style={{ paddingTop: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>概算の目安{mode === "restore" ? "(基本料金込み)" : ""}</span>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>概算の目安(税抜{mode === "restore" ? "・基本料金込み" : ""})</span>
                     <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{rangeText}</span>
                   </div>
+                  {/* 税込のおおよそ(社内の目安用)。お客様に伝えるのは税抜の幅 */}
+                  <div style={{ fontSize: 11, color: "#9CA3AF", textAlign: "right" }}>{taxInclText}</div>
                 </div>
                 {/* あくまで概算の注意(金額のすぐ下に出す) */}
                 <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700, textAlign: "center" }}>
