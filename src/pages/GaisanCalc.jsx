@@ -177,7 +177,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const rangeText = subtotal <= 0 ? "" : rangeLow === 0 ? "1万円以内" : `${rangeLow / 10000}万〜${rangeHigh / 10000}万円`;
   // 税込のおおよその額(社内の目安用・画面にだけ出す)。幅の上下に消費税を足しただけのざっくり値
   const taxFactor = 1 + TAX_RATE_PERCENT / 100;
-  const taxInclText = subtotal <= 0 ? "" : rangeLow === 0 ? `税込だと約 ${yen(10000 * taxFactor)}以内` : `税込だと約 ${yen(rangeLow * taxFactor)}〜${yen(rangeHigh * taxFactor)}`;
+  const taxInclText = subtotal <= 0 ? "" : rangeLow === 0 ? `税込 約 ${yen(10000 * taxFactor)}以内` : `税込 約 ${yen(rangeLow * taxFactor)}〜${yen(rangeHigh * taxFactor)}`;
   // 「金額を出す」を押したときの選択と、今の選択が同じときだけ金額を表示。選択(材料・今日後日・人数)が変わると自動で隠れる
   const selectionSig = useMemo(() => JSON.stringify([mode, persons, picked.map((p) => [p.key, p.qty])]), [mode, persons, picked]);
   const revealed = revealedSig !== null && revealedSig === selectionSig;
