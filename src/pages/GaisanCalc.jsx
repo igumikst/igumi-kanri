@@ -184,14 +184,12 @@ export default function GaisanCalc({ cust, pp, nav }) {
 
   const copyText = async () => {
     // 項目ごとの金額は入れない(トータルだけ)
-    const lines = [
-      // 後日は「基本料金(人数ぶん)」が主役。金額は出さず、何名ぶんかだけ添える
-      ...(mode === "restore" ? [`・後日復旧工事(${persons}名)`] : []),
-      ...picked.map((p) => `・${p.name}${p.spec ? `(${p.spec})` : ""} ×${Number(p.qty) || 0}${p.unit || ""}`),
-    ];
+    const lines = picked.map((p) => `・${p.name}${p.spec ? `(${p.spec})` : ""} ×${Number(p.qty) || 0}${p.unit || ""}`);
     const text = [
       "【概算のご案内】",
       ...(propName.trim() ? [propName.trim()] : []),
+      // 後日モードは、案件名の1行下に「後日復旧工事(人数)」を・なしで入れる(虎生の指示 2026-12-12)
+      ...(mode === "restore" ? [`後日復旧工事(${persons}名)`] : []),
       "",
       ...lines,
       "",
