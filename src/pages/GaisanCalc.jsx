@@ -266,7 +266,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
               このタブに項目がありません。<br />下の「その場だけの手入力」で金額を入れられます
             </div>
           ) : (
-            <div style={{ maxHeight: 340, overflowY: "auto", overflowX: "hidden" }}>
+            <div style={{ maxHeight: 340, overflowY: "auto", overflowX: "hidden", paddingRight: 10 }}>
               {shown.map((it) => {
                 const q = pickedQty[`db:${it.id}`] || 0;
                 return (
