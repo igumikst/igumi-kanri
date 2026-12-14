@@ -34,6 +34,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const [picked, setPicked] = useState([]);
   const [manual, setManual] = useState({ name: "", price: "" }); // その場だけの手入力(保存しない)
   const [copied, setCopied] = useState(false);
+  const [showHelp, setShowHelp] = useState(false); // 「はじめての人へ」の説明を開いてるか
   const [propName, setPropName] = useState(""); // 物件名(任意。コピー文の先頭に入る)
   const [memo, setMemo] = useState(""); // 備考(任意。コピー文の最後に入る)
   const [persons, setPersons] = useState(1); // 後日モードの人数(1 or 2)。これで基本料金が変わる
@@ -238,6 +239,34 @@ export default function GaisanCalc({ cust, pp, nav }) {
         {/* このツールの説明 */}
         <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.07)", marginBottom: 12, textAlign: "center" }}>
           <div style={{ fontSize: 13, color: "#374151", fontWeight: 700 }}>使った材料をタップして、上から順に進めてください</div>
+          <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 4 }}>※復旧工事分の概算です(調査費は別)</div>
+        </div>
+
+        {/* はじめての人へ(用語と使い方。普段は閉じていて、タップで開く) */}
+        <div style={{ marginBottom: 12 }}>
+          <button onClick={() => setShowHelp((v) => !v)}
+            style={{ width: "100%", padding: "10px 14px", borderRadius: 12, border: "1.5px solid #E5E7EB", background: "#fff", color: "#1A3A5C", fontWeight: 800, fontSize: 13, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>ℹ️ はじめての人へ(用語と使い方)</span>
+            <span style={{ fontSize: 12, color: "#9CA3AF" }}>{showHelp ? "▲ 閉じる" : "▼ 開く"}</span>
+          </button>
+          {showHelp && (
+            <div style={{ marginTop: 8, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1.5px solid #E5E7EB", fontSize: 13, color: "#374151", lineHeight: 1.75 }}>
+              <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ このツールで出るのは?</div>
+              <div style={{ marginBottom: 10 }}>「復旧工事」のだいたいの金額だけ。<br />※漏水の「調査費」は入っていません(調査費は別)。</div>
+
+              <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 復旧工事って?</div>
+              <div style={{ marginBottom: 10 }}>漏水を直したあと、壊した壁や床をもとに戻す工事のこと。</div>
+
+              <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 今日 / 後日 のちがい</div>
+              <div style={{ marginBottom: 10 }}>・今日(調査と同時):調査に行って、その日のうちに復旧まで終わらせた場合。工事費は配管の種類(通常/フレキ)で決まる。<br />・後日:別の日にあらためて復旧に行く場合。工事費は行く人数(1名/2名)で決まる。</div>
+
+              <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 出てくる金額について</div>
+              <div style={{ marginBottom: 10 }}>・「インテリア出し」＝元請け(担当者)に出す金額。原価や社内価格ではない。<br />・あくまで概算。お客様には「目安」として伝えればOK。<br />・正確な金額は見積書で出す。</div>
+
+              <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 使い方</div>
+              <div>1. 材料をタップで選ぶ(＋/−で数量)<br />2.「金額を出す」を押す<br />3. 出た「◯万〜◯万円」をコピーして貼る</div>
+            </div>
+          )}
         </div>
 
         {/* 項目(2種類のタブ+検索)。材料はここで選ぶ。選んだら下のカードに金額が出る */}
