@@ -54,6 +54,7 @@ export const DEFAULT_TILE_CONF = [
   {key:"ai",icon:"🤖",label:"AIアシスタント",sub:"データに質問",color:"#6D28D9",visible:true},
   {key:"chatgpt",icon:"💬",label:"ChatGPT",sub:"外部AIを開く",color:"#10A37F",visible:true},
   {key:"report",icon:"📋",label:"報告書作成",sub:"工事写真報告書",color:"#7C3AED",visible:true},
+  {key:"proposal",icon:"📑",label:"工事提案書作成",sub:"写真つき提案書をPDF・Excelで",color:"#B45309",visible:true},
   {key:"board",icon:"📌",label:"社内掲示板",sub:"お知らせ・連絡",color:"#DC2626",visible:true},
   {key:"fishing",icon:"🎣",label:"釣り情報",sub:"天気・釣果・リンク",color:"#0284C7",visible:true},
   {key:"beluga",icon:"⚓",label:"ベルーガ",sub:"船の管理・釣行日誌・釣果マップ",color:"#0E7490",visible:true},

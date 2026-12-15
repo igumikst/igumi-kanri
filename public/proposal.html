@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工事提案書作成ツール</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;background:#eef0f3;color:#222;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* ===== 入力画面 ===== */
+.top{background:#1f2a37;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px}
+.top h1{font-size:17px;margin:0;flex:1}
+.top a{color:#fff;font-size:13px;text-decoration:none;border:1px solid #fff5;padding:6px 10px;border-radius:8px}
+.main{display:block;max-width:1400px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h3{font-size:13px;margin:0 0 6px;color:#555}
+label.f{display:block;font-size:12px;color:#666;margin:8px 0 3px}
+input[type=text],input[type=date],textarea,select{width:100%;font:inherit;font-size:15px;padding:9px 10px;border:1px solid #ccd;border-radius:8px;background:#fff}
+textarea{min-height:90px;resize:vertical;line-height:1.6}
+button{font:inherit;font-size:14px;border:0;border-radius:8px;padding:9px 12px;background:#e6e9ee;color:#222;cursor:pointer}
+button.pri{background:#2563eb;color:#fff}
+button.big{font-size:16px;padding:14px;width:100%}
+button.dng{background:#fde8e8;color:#b00020}
+button.sm{padding:5px 9px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:0 0 auto}
+.grow{flex:1 1 auto!important}
+.blk{border:1px solid #dde;border-radius:10px;padding:10px;margin:10px 0;background:#fafbfd}
+.blk .hd{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.blk .hd b{flex:1;font-size:13px}
+.sec{border:2px solid #2563eb33;border-radius:12px;padding:10px;margin-bottom:14px;background:#fff}
+.sec>.hd{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.sec>.hd .n{background:#2563eb;color:#fff;border-radius:6px;padding:3px 8px;font-weight:700}
+.item{display:flex;gap:8px;align-items:flex-start;margin:8px 0;padding:8px;background:#fff;border:1px solid #e3e5ea;border-radius:8px}
+.item .th{width:84px;height:63px;background:#e9ecf1;border-radius:6px;object-fit:cover;flex:0 0 auto}
+.item .fields{flex:1;min-width:0}
+.item .fields input,.item .fields textarea{margin-bottom:4px;font-size:14px;padding:6px 8px}
+.item .fields textarea{min-height:48px}
+.kv{display:flex;gap:6px;margin:5px 0}
+.kv input{font-size:14px;padding:6px 8px}
+.kv input:first-child{width:36%}
+.hint{font-size:12px;color:#777;line-height:1.6}
+.add{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+/* ===== プレビュー（A4） ===== */
+#pvwrap{padding:8px 0}
+.page{width:794px;height:1123px;background:#fff;position:relative;overflow:hidden;margin:0 auto 14px;box-shadow:0 2px 8px #0003;color:#222}
+.ph{position:absolute;left:56px;right:56px;top:34px;height:30px;border-bottom:1px solid #999;display:flex;justify-content:space-between;font-size:12px;color:#444}
+.pf{position:absolute;left:56px;right:56px;bottom:30px;height:28px;border-top:1px solid #999;padding-top:6px;display:flex;justify-content:space-between;font-size:12px;color:#444}
+.pb{position:absolute;left:56px;top:84px;width:682px;height:950px;overflow:hidden}
+.u{width:682px}
+.sec-h{display:flex;align-items:baseline;gap:14px;border-bottom:2px solid #222;padding-bottom:8px}
+.sec-h .num{font-size:28px;font-weight:700;letter-spacing:1px}
+.sec-h .tt{font-size:21px;font-weight:700}
+.sec-h small{font-size:12px;font-weight:400;margin-left:8px;color:#666}
+.lab{font-size:15px;font-weight:700;border-left:5px solid #222;padding:2px 0 2px 10px;line-height:1.3}
+.txt{font-size:13.5px;line-height:1.9;white-space:pre-wrap;word-break:break-all}
+.ph1{width:75%;margin:0 auto;aspect-ratio:4/3;background:#eceff3}
+.ph1 img{width:100%;height:100%;object-fit:cover;display:block}
+.cap1{width:75%;margin:6px auto 0;font-size:12px;color:#444;text-align:center;line-height:1.5}
+.g2{display:grid;grid-template-columns:240px 240px;justify-content:space-between;align-items:start}
+.gc{min-height:10px}
+.gp{aspect-ratio:4/3;background:#eceff3}
+.gp img{width:100%;height:100%;object-fit:cover;display:block}
+.gt{font-size:13px;margin-top:5px;line-height:1.4}
+.gt b{display:inline-block;background:#222;color:#fff;font-size:11px;padding:1px 6px;border-radius:3px;margin-right:6px}
+.gd{font-size:12px;color:#444;line-height:1.55;margin-top:2px}
+.fig{height:380px;border:1px solid #ccc;display:flex;align-items:center;justify-content:center;background:#fff;overflow:hidden}
+.fig img{max-width:100%;max-height:100%;display:block}
+.sr{display:grid;grid-template-columns:150px 1fr;border-bottom:1px solid #bbb}
+.sr.f{border-top:1px solid #bbb}
+.sk{background:#eee;padding:9px 12px;font-size:13px;font-weight:700;line-height:1.5}
+.sv{padding:9px 12px;font-size:13px;line-height:1.6;white-space:pre-wrap}
+#measure{position:absolute;left:-9999px;top:0;width:682px;visibility:hidden}
+@media (min-width:1024px){
+ .main{display:grid;grid-template-columns:440px 1fr;gap:14px;align-items:start}
+ #editor{position:sticky;top:0;max-height:100vh;overflow:auto;padding-right:4px}
+}
+@page{size:A4;margin:0}
+@media print{
+ body{background:#fff}
+ .top,#editor,.noprint{display:none!important}
+ .main{display:block;padding:0;max-width:none}
+ #pvwrap{padding:0}
+ .page{zoom:1!important;margin:0!important;box-shadow:none!important;break-after:page;page-break-after:always}
+ .page:last-child{break-after:auto;page-break-after:auto}
+}
+</style>
+</head>
+<body>
+<div class="top noprint">
+  <h1>📝 工事提案書作成ツール</h1>
+  <a href="/">← 戻る</a>
+</div>
+<div class="main">
+  <div id="editor" class="noprint"></div>
+  <div id="pvwrap"><div id="pages"></div></div>
+</div>
+<div id="measure"></div>
+
+<script>
+/* ============ 基本 ============ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const pad2=n=>String(n).padStart(2,'0');
+function h(tag,attrs,...kids){
+  const e=document.createElement(tag);
+  for(const k in (attrs||{})){
+    const v=attrs[k];
+    if(k==='class')e.className=v;
+    else if(k.startsWith('on'))e[k]=v;
+    else e.setAttribute(k,v);
+  }
+  kids.flat().forEach(c=>{if(c==null)return;e.append(c.nodeType?c:document.createTextNode(c));});
+  return e;
+}
+const PAGE_BODY_H=950;   // A4の本文エリアの高さ(px)
+const BODY_W=682;        // 本文エリアの幅(px)
+
+/* ============ データ ============ */
+let S=blankState();
+function blankState(){
+  return {
+    meta:{property:'',company:'株式会社IGUMI',date:'',quality:'0.75',maxpx:'1280'},
+    sections:[
+      {title:'工事概要',blocks:[
+        {type:'photo',label:'',src:'',w:4,h:3,caption:'物件外観'},
+        {type:'text',label:'現状の問題点',body:''},
+        {type:'text',label:'ご提案内容',body:''}
+      ]},
+      {title:'現況写真・想定原因',blocks:[
+        {type:'grid',label:'現況および漏水状況',items:[]},
+        {type:'text',label:'想定される漏水原因',body:''}
+      ]},
+      {title:'改修提案・施工仕様',blocks:[
+        {type:'fig',label:'カバー製作図（提供資料）',src:'',w:4,h:3,caption:''},
+        {type:'text',label:'施工方法・使用材料',body:''},
+        {type:'spec',label:'',rows:[{k:'材質・板厚',v:''},{k:'本体寸法',v:''},{k:'接続・端部',v:''}]},
+        {type:'text',label:'期待される効果・注意事項',body:''}
+      ]}
+    ]
+  };
+}
+function sampleState(){
+  const s=blankState();
+  s.meta.property='ライオンズガーデン石神井公園';
+  s.sections[0].title='工事概要';
+  s.sections[0].blocks=[
+    {type:'photo',label:'',src:'',w:4,h:3,caption:'物件外観'},
+    {type:'text',label:'ゴミ置場折板屋根 接続部漏水対策工事',body:''},
+    {type:'text',label:'現状の問題点',body:'ゴミ置場の折板屋根接続部に隙間があり、屋根裏側および梁部分に雨水の流下痕が確認されています。風を伴う降雨時に、接続部から雨水が吹き込んでいる可能性があります。'},
+    {type:'text',label:'ご提案内容',body:'左右の折板屋根の接続部を上部から覆うステンレス製カバーを新設します。既存屋根および水受けを活かし、雨水の直接的な吹き込みを抑制することで、漏水の軽減を図ります。'}
+  ];
+  s.sections[1].blocks=[
+    {type:'grid',label:'現況および漏水状況',items:[
+      {src:'',w:4,h:3,title:'屋根接続部全景',desc:'左右の折板屋根の間に隙間が見られます。'},
+      {src:'',w:4,h:3,title:'折板屋根開口部',desc:'折板端部に開口が見られます。'},
+      {src:'',w:4,h:3,title:'ゴミ置場内部全景',desc:'屋根裏側および梁に流下痕が見られます。'},
+      {src:'',w:4,h:3,title:'雨水流下状況',desc:'梁下端に水滴が確認できます。'},
+      {src:'',w:4,h:3,title:'屋根裏側の隙間',desc:'屋根裏から外部への開口が確認できます。'}
+    ]},
+    {type:'text',label:'想定される漏水原因',body:'接続部下部には既存の水受けがありますが、風雨によって斜め方向から雨水が吹き込むと、水受けを越えて内部へ回り込む可能性があります。'}
+  ];
+  s.sections[2].title='改修提案・施工仕様';
+  s.sections[2].blocks=[
+    {type:'text',label:'ステンレス製雨除けカバー新設',body:''},
+    {type:'fig',label:'カバー製作図（提供資料）',src:'',w:4,h:3,caption:''},
+    {type:'text',label:'施工方法・使用材料',body:'左右の折板屋根の接続部を跨ぐように、特注製作したステンレス製カバーを設置します。既存の水受けは再利用します。'},
+    {type:'spec',label:'',rows:[
+      {k:'材質・板厚',v:'SUS 2B仕上げ / t=2mm'},
+      {k:'本体寸法',v:'幅450mm（折返し部別） / 長さ2,000・2,500mm'},
+      {k:'接続・端部',v:'外ジョイント W100mm / 小口加工'}
+    ]},
+    {type:'text',label:'期待される効果・注意事項',body:'既存屋根を活かした部分改修により、雨水の吹き込みおよび漏水リスクの低減を図ります。固定方法・既存水受けの排水状態は施工前に確認します。屋根全体の防水改修は本工事に含みません。'}
+  ];
+  return s;
+}
+function newBlock(type){
+  if(type==='text')return {type,label:'',body:''};
+  if(type==='photo')return {type,label:'',src:'',w:4,h:3,caption:''};
+  if(type==='grid')return {type,label:'',items:[]};
+  if(type==='fig')return {type,label:'',src:'',w:4,h:3,caption:''};
+  if(type==='spec')return {type,label:'',rows:[{k:'',v:''}]};
+}
+const TYPE_NAME={text:'📝 文章',photo:'🖼 写真1枚',grid:'📷 写真グリッド',fig:'📐 図面・資料',spec:'📋 仕様表'};
+
+/* ============ 写真処理 ============ */
+async function procImg(file){
+  const maxPx=+S.meta.maxpx||1280, q=+S.meta.quality||0.75;
+  let bmp;
+  try{ bmp=await createImageBitmap(file,{imageOrientation:'from-image'}); }
+  catch(e){
+    bmp=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file);});
+  }
+  const w0=bmp.width||bmp.naturalWidth, h0=bmp.height||bmp.naturalHeight;
+  const sc=Math.min(1,maxPx/Math.max(w0,h0));
+  const w=Math.round(w0*sc), hh=Math.round(h0*sc);
+  const c=document.createElement('canvas'); c.width=w; c.height=hh;
+  const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,hh); ctx.drawImage(bmp,0,0,w,hh);
+  return {src:c.toDataURL('image/jpeg',q),w,h:hh};
+}
+function pickPhotos(multiple,cb){
+  const i=document.createElement('input'); i.type='file'; i.accept='image/*'; i.multiple=!!multiple;
+  i.onchange=async()=>{
+    const out=[];
+    for(const f of i.files){ try{ out.push(await procImg(f)); }catch(e){ alert('読み込めない画像があったよ: '+f.name); } }
+    if(out.length)cb(out);
+  };
+  i.click();
+}
+
+/* ============ 入力画面 ============ */
+let timer=null;
+function schedule(){ clearTimeout(timer); timer=setTimeout(renderPreview,450); }
+function inp(obj,key,ph,tag){
+  const e=document.createElement(tag||'input'); if(!tag||tag==='input')e.type='text';
+  e.value=obj[key]||''; e.placeholder=ph||'';
+  e.oninput=()=>{obj[key]=e.value;schedule();};
+  return e;
+}
+function mv(arr,i,d){ const j=i+d; if(j<0||j>=arr.length)return; [arr[i],arr[j]]=[arr[j],arr[i]]; renderEditor(); schedule(); }
+function del(arr,i,msg){ if(msg&&!confirm(msg))return; arr.splice(i,1); renderEditor(); schedule(); }
+
+function renderEditor(){
+  const ed=$('#editor'); const sy=ed.scrollTop; ed.innerHTML='';
+  // 基本情報
+  const m=S.meta;
+  const q=h('select',{},...[['0.85','高品質'],['0.75','標準'],['0.55','軽め'],['0.4','最小']].map(([v,t])=>h('option',{value:v},t)));
+  q.value=m.quality; q.onchange=()=>{m.quality=q.value;};
+  const mp=h('select',{},...[['1600','1600px'],['1280','1280px'],['960','960px'],['640','640px']].map(([v,t])=>h('option',{value:v},t)));
+  mp.value=m.maxpx; mp.onchange=()=>{m.maxpx=mp.value;};
+  ed.append(h('div',{class:'card'},
+    h('h2',{},'🏢 基本情報'),
+    h('label',{class:'f'},'物件名 *（ヘッダーに入るよ）'), inp(m,'property','例）ライオンズガーデン石神井公園'),
+    h('label',{class:'f'},'会社名（フッター）'), inp(m,'company'),
+    h('label',{class:'f'},'提出日（ヘッダー右に入る・空欄ならなし）'), inp(m,'date','例）2026年12月15日'),
+    h('div',{class:'row'},
+      h('div',{class:'grow'},h('label',{class:'f'},'写真の画質'),q),
+      h('div',{class:'grow'},h('label',{class:'f'},'写真の最大サイズ'),mp)
+    )
+  ));
+  // セクション
+  S.sections.forEach((sec,si)=>ed.append(renderSection(sec,si)));
+  ed.append(h('div',{class:'card'},
+    h('button',{class:'pri big',onclick:()=>{S.sections.push({title:'新しい項目',blocks:[newBlock('text')]});renderEditor();schedule();}},'＋ 項目（ページ）を追加')
+  ));
+  // 出力
+  ed.append(h('div',{class:'card'},
+    h('h2',{},'📤 出力・保存'),
+    h('button',{class:'pri big',onclick:exportPdf},'📄 PDF出力'),
+    h('div',{class:'hint',style:'margin:4px 0 10px'},'印刷画面が開くから「PDFに保存」を選んでね（スマホは共有→ファイルに保存）'),
+    h('button',{class:'big',onclick:exportXlsx},'📊 Excel出力'),
+    h('div',{class:'hint',style:'margin:4px 0 10px'},'Excelは手直し用。PDFと見た目は少し変わるよ'),
+    h('div',{class:'row'},
+      h('button',{onclick:saveJson},'💾 データ保存'),
+      h('button',{onclick:loadJson},'📂 読込'),
+      h('button',{onclick:()=>{if(confirm('サンプル文章を読み込む？（今の入力は消えるよ）')){S=sampleState();renderAll();}}},'🧪 サンプル'),
+      h('button',{class:'dng',onclick:()=>{if(confirm('全部リセットする？')){S=blankState();renderAll();}}},'🗑 リセット')
+    ),
+    h('div',{class:'hint',style:'margin-top:8px'},'⚠️ ページを閉じると入力は消えるから、途中でも「データ保存」しておくと安心！')
+  ));
+  ed.scrollTop=sy;
+}
+
+function renderSection(sec,si){
+  const box=h('div',{class:'sec'});
+  box.append(h('div',{class:'hd'},
+    h('span',{class:'n'},pad2(si+1)),
+    (()=>{const e=inp(sec,'title','項目タイトル 例）工事概要'); e.className='grow'; e.style.fontWeight='700'; return e;})(),
+    h('button',{class:'sm',onclick:()=>mv(S.sections,si,-1)},'▲'),
+    h('button',{class:'sm',onclick:()=>mv(S.sections,si,1)},'▼'),
+    h('button',{class:'sm dng',onclick:()=>del(S.sections,si,'この項目ごと削除する？')},'🗑')
+  ));
+  sec.blocks.forEach((b,bi)=>box.append(renderBlock(sec,b,bi)));
+  const add=h('div',{class:'add'},h('span',{class:'hint'},'＋追加:'));
+  Object.keys(TYPE_NAME).forEach(t=>add.append(h('button',{class:'sm',onclick:()=>{sec.blocks.push(newBlock(t));renderEditor();schedule();}},TYPE_NAME[t])));
+  box.append(add);
+  return box;
+}
+
+function thumb(o){ return o.src?h('img',{class:'th',src:o.src}):h('div',{class:'th'}); }
+
+function renderBlock(sec,b,bi){
+  const box=h('div',{class:'blk'});
+  box.append(h('div',{class:'hd'},
+    h('b',{},TYPE_NAME[b.type]),
+    h('button',{class:'sm',onclick:()=>mv(sec.blocks,bi,-1)},'▲'),
+    h('button',{class:'sm',onclick:()=>mv(sec.blocks,bi,1)},'▼'),
+    h('button',{class:'sm dng',onclick:()=>del(sec.blocks,bi,'このブロックを削除する？')},'🗑')
+  ));
+  const labelPh=b.type==='spec'?'表の見出し（なくてもOK）':'見出し（黒い棒つきの小見出し）';
+  box.append(inp(b,'label',labelPh));
+  if(b.type==='text'){
+    const t=inp(b,'body','本文（改行OK）','textarea'); t.style.marginTop='6px'; box.append(t);
+  }
+  if(b.type==='photo'||b.type==='fig'){
+    const wrap=h('div',{class:'item'},thumb(b),h('div',{class:'fields'},
+      h('button',{class:'sm',onclick:()=>pickPhotos(false,r=>{Object.assign(b,r[0]);renderEditor();schedule();})},b.src?'🔄 差し替え':'📷 画像を選ぶ'),
+      ' ',
+      b.src?h('button',{class:'sm dng',onclick:()=>{b.src='';renderEditor();schedule();}},'画像を外す'):null,
+      (()=>{const e=inp(b,'caption','キャプション（なくてもOK）');e.style.marginTop='6px';return e;})()
+    ));
+    box.append(wrap);
+  }
+  if(b.type==='grid'){
+    b.items.forEach((it,ii)=>{
+      box.append(h('div',{class:'item'},thumb(it),h('div',{class:'fields'},
+        inp(it,'title','タイトル 例）屋根接続部全景'),
+        inp(it,'desc','説明（なくてもOK）','textarea'),
+        h('div',{class:'row'},
+          h('button',{class:'sm',onclick:()=>pickPhotos(false,r=>{Object.assign(it,r[0]);renderEditor();schedule();})},it.src?'🔄 差替':'📷 選ぶ'),
+          h('button',{class:'sm',onclick:()=>mv(b.items,ii,-1)},'▲'),
+          h('button',{class:'sm',onclick:()=>mv(b.items,ii,1)},'▼'),
+          h('button',{class:'sm dng',onclick:()=>del(b.items,ii)},'🗑')
+        )
+      )));
+    });
+    box.append(h('div',{class:'add'},
+      h('button',{class:'sm pri',onclick:()=>pickPhotos(true,r=>{r.forEach(x=>b.items.push(Object.assign({title:'',desc:''},x)));renderEditor();schedule();})},'📷 写真をまとめて追加'),
+      h('button',{class:'sm',onclick:()=>{b.items.push({src:'',w:4,h:3,title:'',desc:''});renderEditor();schedule();}},'＋ 空の枠')
+    ));
+  }
+  if(b.type==='spec'){
+    b.rows.forEach((r,ri)=>{
+      box.append(h('div',{class:'kv'},inp(r,'k','項目'),(()=>{const e=inp(r,'v','内容');e.style.flex='1';return e;})(),
+        h('button',{class:'sm',onclick:()=>mv(b.rows,ri,-1)},'▲'),
+        h('button',{class:'sm dng',onclick:()=>del(b.rows,ri)},'🗑')));
+    });
+    box.append(h('div',{class:'add'},h('button',{class:'sm',onclick:()=>{b.rows.push({k:'',v:''});renderEditor();schedule();}},'＋ 行を追加')));
+  }
+  return box;
+}
+
+/* ============ ページ割り（プレビュー＆PDF＆Excel共通） ============ */
+function buildUnits(){
+  const U=[];
+  S.sections.forEach((sec,si)=>{
+    U.push({kind:'sec',num:pad2(si+1),title:sec.title,pad:22,si});
+    sec.blocks.forEach(b=>{
+      const lab=()=>{ if(b.label&&b.label.trim()) U.push({kind:'lab',text:b.label,pad:8,keepNext:true}); };
+      if(b.type==='text'){
+        const lines=(b.body||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+        if(!lines.length)return;
+        lab();
+        lines.forEach((t,i)=>U.push({kind:'txt',text:t,pad:i===lines.length-1?20:6}));
+      }
+      if(b.type==='photo'&&b.src){ lab(); U.push({kind:'photo',src:b.src,w:b.w,h:b.h,cap:b.caption,pad:20}); }
+      if(b.type==='fig'&&b.src){ lab(); U.push({kind:'fig',src:b.src,w:b.w,h:b.h,cap:b.caption,pad:20}); }
+      if(b.type==='grid'){
+        const items=b.items.filter(it=>it.src||it.title||it.desc);
+        if(!items.length)return;
+        lab();
+        for(let i=0;i<items.length;i+=2){
+          const cells=items.slice(i,i+2).map((it,k)=>Object.assign({n:pad2(i+k+1)},it));
+          U.push({kind:'gridrow',cells,pad:10});
+        }
+        U[U.length-1].pad=20;
+      }
+      if(b.type==='spec'){
+        const rows=b.rows.filter(r=>r.k||r.v);
+        if(!rows.length)return;
+        lab();
+        rows.forEach((r,i)=>U.push({kind:'spec',k:r.k,v:r.v,first:i===0,pad:i===rows.length-1?20:0}));
+      }
+    });
+  });
+  return U;
+}
+function unitHTML(u,noimg){
+  const im=src=>noimg?'':`<img src="${src}">`;
+  switch(u.kind){
+    case 'sec': return `<div class="sec-h"><span class="num">${u.num}</span><span class="tt">${esc(u.title)}${u.cont?'<small>（続き）</small>':''}</span></div>`;
+    case 'lab': return `<div class="lab">${esc(u.text)}</div>`;
+    case 'txt': return `<div class="txt">${esc(u.text)}</div>`;
+    case 'photo': return `<div class="ph1">${im(u.src)}</div>${u.cap?`<div class="cap1">${esc(u.cap)}</div>`:''}`;
+    case 'fig': return `<div class="fig">${noimg?'':`<img src="${u.src}">`}</div>${u.cap?`<div class="cap1">${esc(u.cap)}</div>`:''}`;
+    case 'gridrow': {
+      const cells=u.cells.map(c=>`<div class="gc"><div class="gp">${c.src?im(c.src):''}</div><div class="gt"><b>${c.n}</b>${esc(c.title)}</div>${c.desc?`<div class="gd">${esc(c.desc)}</div>`:''}</div>`);
+      if(cells.length===1)cells.push('<div class="gc"></div>');
+      return `<div class="g2">${cells.join('')}</div>`;
+    }
+    case 'spec': return `<div class="sr${u.first?' f':''}"><div class="sk">${esc(u.k)}</div><div class="sv">${esc(u.v)}</div></div>`;
+  }
+  return '';
+}
+function measureUnits(U){
+  const box=$('#measure'); box.innerHTML='';
+  const els=U.map(u=>{const d=document.createElement('div');d.className='u';d.style.paddingBottom=u.pad+'px';d.innerHTML=unitHTML(u,true);box.append(d);return d;});
+  U.forEach((u,i)=>{u.hh=els[i].offsetHeight;});
+  box.innerHTML='';
+}
+function paginate(U){
+  const pages=[]; let cur=null, used=0, secUnit=null;
+  const newPage=(cont)=>{
+    cur={units:[]}; used=0; pages.push(cur);
+    if(cont&&secUnit){ const c=Object.assign({},secUnit,{cont:true}); cur.units.push({u:c,y:0}); used=c.hh; }
+  };
+  for(let i=0;i<U.length;i++){
+    const u=U[i];
+    if(u.kind==='sec'){ secUnit=u; newPage(false); cur.units.push({u,y:0}); used=u.hh; continue; }
+    let need=u.hh;
+    if(u.keepNext&&U[i+1]&&U[i+1].kind!=='sec')need+=U[i+1].hh;
+    if(!cur){ newPage(false); }
+    if(used+need>PAGE_BODY_H && cur.units.length>(cur.units[0]&&cur.units[0].u.kind==='sec'?1:0)) newPage(true);
+    cur.units.push({u,y:used}); used+=u.hh;
+  }
+  return pages;
+}
+let LAYOUT=[];
+let renderToken=0;
+async function layout(){
+  const U=buildUnits(); measureUnits(U); LAYOUT=paginate(U); return LAYOUT;
+}
+async function renderPreview(){
+  const tk=++renderToken;
+  await layout();
+  if(tk!==renderToken)return;
+  const N=LAYOUT.length, m=S.meta;
+  const wrap=$('#pages'); wrap.innerHTML='';
+  if(!N){ wrap.innerHTML='<div class="card" style="text-align:center;color:#888">項目を入れるとここにA4プレビューが出るよ</div>'; return; }
+  LAYOUT.forEach((pg,pi)=>{
+    const d=document.createElement('div'); d.className='page';
+    d.innerHTML=`<div class="ph"><span>工事提案書　${esc(m.property)}</span><span>${esc(m.date)}</span></div>`+
+      `<div class="pb">${pg.units.map(x=>`<div class="u" style="padding-bottom:${x.u.pad}px">${unitHTML(x.u,false)}</div>`).join('')}</div>`+
+      `<div class="pf"><span>${esc(m.company)}</span><span>${pi+1} / ${N}</span></div>`;
+    wrap.append(d);
+  });
+  fitScale();
+}
+function fitScale(){
+  const w=$('#pvwrap').clientWidth-4;
+  const s=Math.min(1,w/794);
+  document.querySelectorAll('.page').forEach(p=>{p.style.zoom=s;});
+}
+window.addEventListener('resize',fitScale);
+
+/* ============ PDF ============ */
+function fileBase(){
+  const m=S.meta;
+  const d=(m.date||'').replace(/[\\/:*?"<>|\s]/g,'');
+  return ['工事提案書',(m.property||'').replace(/[\\/:*?"<>|]/g,''),d].filter(Boolean).join('_');
+}
+async function exportPdf(){
+  if(!S.meta.property.trim()){ if(!confirm('物件名が空だけどPDF出す？'))return; }
+  await renderPreview();
+  const old=document.title; document.title=fileBase();
+  setTimeout(()=>{ window.print(); setTimeout(()=>{document.title=old;},1500); },300);
+}
+
+/* ============ Excel ============ */
+const XK=768/BODY_W;       // HTML(px) → Excel(px) 倍率
+const COLPX=64, ROWPX=20;
+const PR=57;               // 1ページ = 57行（ヘッダー2＋本文54＋フッター1）
+function fitBox(w,hh,bw,bh){
+  w=w||4; hh=hh||3; const s=Math.min(bw/w,bh/hh); return {w:Math.floor(w*s),h:Math.floor(hh*s)};
+}
+async function exportXlsx(){
+  if(!window.ExcelJS){ alert('ExcelJSが読み込めてないよ。ネット接続を確認してね'); return; }
+  await layout();
+  if(!LAYOUT.length){ alert('出力する内容がまだないよ'); return; }
+  const m=S.meta, N=LAYOUT.length, total=N*PR;
+  const wb=new ExcelJS.Workbook();
+  const ws=wb.addWorksheet('工事提案書',{views:[{showGridLines:false}]});
+  ws.properties.defaultRowHeight=15;
+  ws.getColumn(1).width=2; ws.getColumn(14).width=2;
+  for(let c=2;c<=13;c++)ws.getColumn(c).width=8.43;
+  for(let r=1;r<=total;r++)ws.getRow(r).height=15;
+  const FONT='メイリオ';
+  const mg=(r1,c1,r2,c2)=>{ if(r1!==r2||c1!==c2)ws.mergeCells(r1,c1,r2,c2); return ws.getCell(r1,c1); };
+  const border=(r1,c1,r2,c2,sides)=>{
+    for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){
+      const cell=ws.getCell(r,c); const b=Object.assign({},cell.border||{});
+      if(sides.top&&r===r1)b.top=sides.top;
+      if(sides.bottom&&r===r2)b.bottom=sides.bottom;
+      if(sides.left&&c===c1)b.left=sides.left;
+      if(sides.right&&c===c2)b.right=sides.right;
+      cell.border=b;
+    }
+  };
+  const thin={style:'thin',color:{argb:'FF999999'}};
+  const addImg=(src,w,hh,col,rowF,ext)=>{
+    const id=wb.addImage({base64:src,extension:'jpeg'});
+    ws.addImage(id,{tl:{col:col,row:rowF},ext:{width:ext.w,height:ext.h},editAs:'oneCell'});
+  };
+  LAYOUT.forEach((pg,pi)=>{
+    const base=pi*PR;
+    // ヘッダー
+    let c=mg(base+1,2,base+1,9); c.value='工事提案書　'+(m.property||''); c.font={name:FONT,size:9,color:{argb:'FF444444'}}; c.alignment={vertical:'bottom'};
+    c=mg(base+1,10,base+1,13); c.value=m.date||''; c.font={name:FONT,size:9,color:{argb:'FF444444'}}; c.alignment={horizontal:'right',vertical:'bottom'};
+    border(base+1,2,base+1,13,{bottom:thin});
+    // フッター
+    const fr=base+PR;
+    c=mg(fr,2,fr,7); c.value=m.company||''; c.font={name:FONT,size:9,color:{argb:'FF444444'}};
+    c=mg(fr,8,fr,13); c.value=(pi+1)+' / '+N; c.font={name:FONT,size:9,color:{argb:'FF444444'}}; c.alignment={horizontal:'right'};
+    border(fr,2,fr,13,{top:thin});
+    // 本文
+    let nextFree=0;
+    pg.units.forEach(({u,y})=>{
+      let st=Math.max(nextFree,Math.round(y*XK/ROWPX));
+      let en=Math.max(st+1,Math.round((y+u.hh)*XK/ROWPX));
+      nextFree=en;
+      const n=en-st;
+      const r=base+3+st;
+      const r2=r+n-1;
+      if(u.kind==='sec'){
+        const cell=mg(r,2,r2,13); cell.value=u.num+'　'+u.title+(u.cont?'（続き）':'');
+        cell.font={name:FONT,size:16,bold:true}; cell.alignment={vertical:'middle'};
+        border(r,2,r2,13,{bottom:{style:'medium',color:{argb:'FF222222'}}});
+      }
+      if(u.kind==='lab'){
+        const cell=mg(r,2,r2,13); cell.value=u.text; cell.font={name:FONT,size:11,bold:true}; cell.alignment={vertical:'middle',indent:1};
+        border(r,2,r2,2,{left:{style:'thick',color:{argb:'FF222222'}}});
+      }
+      if(u.kind==='txt'){
+        const cell=mg(r,2,r2,13); cell.value=u.text; cell.font={name:FONT,size:10.5}; cell.alignment={vertical:'top',wrapText:true};
+      }
+      if(u.kind==='spec'){
+        const a=mg(r,2,r2,5); a.value=u.k; a.font={name:FONT,size:10.5,bold:true}; a.alignment={vertical:'middle',wrapText:true,indent:1};
+        a.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEEEEEE'}};
+        const b=mg(r,6,r2,13); b.value=u.v; b.font={name:FONT,size:10.5}; b.alignment={vertical:'middle',wrapText:true,indent:1};
+        border(r,2,r2,13,{top:thin,bottom:thin});
+      }
+      if(u.kind==='photo'||u.kind==='fig'){
+        const capRows=u.cap?2:0;
+        const bw=u.kind==='photo'?576:764, bh=n*ROWPX-capRows*ROWPX-6;
+        const f=u.kind==='photo'?fitBox(4,3,bw,bh):fitBox(u.w,u.h,bw,bh);
+        const imgs=u.kind==='photo'?{w:Math.min(bw,Math.floor(bh*4/3)),h:Math.min(bh,Math.floor(bw*3/4))}:f;
+        const xoff=(768-imgs.w)/2;
+        addImg(u.src,u.w,u.h,1+xoff/COLPX,(r-1)+3/ROWPX,imgs);
+        if(u.cap){ const cell=mg(r2-1,2,r2,13); cell.value=u.cap; cell.font={name:FONT,size:9,color:{argb:'FF444444'}}; cell.alignment={horizontal:'center',vertical:'top',wrapText:true}; }
+      }
+      if(u.kind==='gridrow'){
+        const capRows=Math.min(3,Math.max(2,n-6));
+        const bh=(n-capRows)*ROWPX-6;
+        u.cells.forEach((cl,k)=>{
+          const c1=k===0?2:8, c2=k===0?7:13;
+          if(cl.src){
+            const f=fitBox(cl.w,cl.h,372,bh);
+            addImg(cl.src,cl.w,cl.h,(c1-1)+(6+(372-f.w)/2)/COLPX,(r-1)+3/ROWPX,f);
+          }
+          const cell=mg(r2-capRows+1,c1,r2,c2);
+          cell.value={richText:[{text:cl.n+'  '+(cl.title||''),font:{name:FONT,size:10,bold:true}}].concat(cl.desc?[{text:'\n'+cl.desc,font:{name:FONT,size:9,color:{argb:'FF444444'}}}]:[])};
+          cell.alignment={vertical:'top',wrapText:true,indent:1};
+        });
+      }
+    });
+    if(pi<N-1)ws.getRow(fr).addPageBreak();
+  });
+  // iOSプレビュー対策：全セルをXMLに書き出す
+  for(let r=1;r<=total;r++){
+    const row=ws.getRow(r);
+    for(let cc=1;cc<=14;cc++){
+      const cell=row.getCell(cc);
+      if(!cell.font&&!cell.border&&!cell.alignment&&cell.value==null)cell.font={name:FONT,size:10};
+    }
+  }
+  ws.pageSetup={paperSize:9,orientation:'portrait',scale:90,horizontalCentered:true,
+    margins:{left:0.3,right:0.3,top:0.4,bottom:0.4,header:0.2,footer:0.2}};
+  ws.pageSetup.printArea='A1:N'+total;
+  const buf=await wb.xlsx.writeBuffer();
+  saveAs(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),fileBase()+'.xlsx');
+}
+
+/* ============ 保存・読込 ============ */
+function saveJson(){
+  const blob=new Blob([JSON.stringify(S)],{type:'application/json'});
+  saveAs(blob,fileBase()+'.json');
+}
+function loadJson(){
+  const i=document.createElement('input'); i.type='file'; i.accept='.json,application/json';
+  i.onchange=()=>{
+    const f=i.files[0]; if(!f)return;
+    const r=new FileReader();
+    r.onload=()=>{
+      try{
+        const d=JSON.parse(r.result);
+        if(!d||!Array.isArray(d.sections))throw new Error('形式が違うよ');
+        d.meta=Object.assign(blankState().meta,d.meta||{});
+        S=d; renderAll();
+      }catch(e){ alert('読み込めなかった: '+e.message); }
+    };
+    r.readAsText(f);
+  };
+  i.click();
+}
+
+function renderAll(){ renderEditor(); renderPreview(); }
+renderAll();
+</script>
+</body>
+</html>

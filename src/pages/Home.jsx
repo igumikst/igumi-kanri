@@ -378,6 +378,7 @@ export default function Home({ pjs, submittedQuotes, wonQuotes, cos, tks, links,
   const handleTileClick = (t) => {
     if (t.key === "chatgpt") { openChatGPT(); return; }
     if (t.key === "report") { window.open("/report.html", "_blank"); return; }
+    if (t.key === "proposal") { window.location.assign("/proposal.html"); return; }
     if (t.key === "finance") { handleFinanceClick(); return; }
     nav(t.key);
   };
