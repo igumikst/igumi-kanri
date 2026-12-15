@@ -245,9 +245,9 @@ export default function GaisanCalc({ cust, pp, nav }) {
         {/* はじめての人へ(用語と使い方。普段は閉じていて、タップで開く) */}
         <div style={{ marginBottom: 12 }}>
           <button onClick={() => setShowHelp((v) => !v)}
-            style={{ width: "100%", padding: "10px 14px", borderRadius: 12, border: "1.5px solid #E5E7EB", background: "#fff", color: "#1A3A5C", fontWeight: 800, fontSize: 13, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            style={{ width: "100%", padding: "14px 16px", borderRadius: 12, border: "2px solid #2563EB", background: "#EFF6FF", color: "#1A3A5C", fontWeight: 800, fontSize: 15, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", boxShadow: "0 2px 8px rgba(37,99,235,0.18)" }}>
             <span>ℹ️ はじめての人へ(用語と使い方)</span>
-            <span style={{ fontSize: 12, color: "#9CA3AF" }}>{showHelp ? "▲ 閉じる" : "▼ 開く"}</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#2563EB" }}>{showHelp ? "▲ 閉じる" : "▼ 開く"}</span>
           </button>
           {showHelp && (
             <div style={{ marginTop: 8, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1.5px solid #E5E7EB", fontSize: 13, color: "#374151", lineHeight: 1.75 }}>
@@ -261,7 +261,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
               <div style={{ marginBottom: 10 }}>・今日(調査と同時):調査に行って、その日のうちに復旧まで終わらせた場合。<br />&#12288;→ 使った配管に合わせて「通常」か「フレキ」を選ぶ<br />・後日:別の日にあらためて復旧に行く場合。<br />&#12288;→ 行く人数(1名/2名)を選ぶ</div>
 
               <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 出てくる金額について</div>
-              <div style={{ marginBottom: 10 }}>・「インテリア出し」＝元請け(担当者)に出す金額。原価や社内価格ではない。<br />・あくまで概算。お客様には「目安」として伝えればOK。<br />・正確な金額は見積書で出す。</div>
+              <div style={{ marginBottom: 10 }}>・「インテリア出し」＝元請け(担当者)に出す金額。原価や社内価格ではない。<br />・あくまで概算。担当者には「目安」として伝えればOK。<br />・正確な金額は見積書で出す。</div>
 
               <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 使い方</div>
               <div>1. 材料をタップで選ぶ(＋/−で数量)<br />2.「金額を出す」を押す<br />3. 出た「◯万〜◯万円」をコピーして貼る</div>
@@ -405,12 +405,12 @@ export default function GaisanCalc({ cust, pp, nav }) {
                     <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>概算の目安(税抜)</span>
                     <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{rangeText}</span>
                   </div>
-                  {/* 税込のおおよそ(社内の目安用)。お客様に伝えるのは税抜の幅 */}
+                  {/* 税込のおおよそ(社内の目安用)。担当者に伝えるのは税抜の幅 */}
                   <div style={{ fontSize: 11, color: "#9CA3AF", textAlign: "right" }}>{taxInclText}</div>
                 </div>
                 {/* あくまで概算の注意(金額のすぐ下に出す) */}
                 <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700, textAlign: "center" }}>
-                  ⚠ この金額はインテリア出しの概算金額です。<br />お客様には「目安」としてお伝えください
+                  ⚠ この金額はインテリア出しの概算金額です。<br />担当者には「目安」としてお伝えください
                 </div>
                 {/* 物件名(任意。コピー文の先頭に入る) */}
                 <div style={{ marginTop: 12 }}>
