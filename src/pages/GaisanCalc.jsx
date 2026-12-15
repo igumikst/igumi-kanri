@@ -258,7 +258,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
               <div style={{ marginBottom: 10 }}>漏水した配管を直す工事のこと。</div>
 
               <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 今日 / 後日 のちがい</div>
-              <div style={{ marginBottom: 10 }}>・今日(調査と同時):調査に行って、その日のうちに復旧まで終わらせた場合。工事費は配管の種類(通常/フレキ)で決まる。<br />・後日:別の日にあらためて復旧に行く場合。工事費は行く人数(1名/2名)で決まる。</div>
+              <div style={{ marginBottom: 10 }}>・今日(調査と同時):調査に行って、その日のうちに復旧まで終わらせた場合。<br />&#12288;→ 使った配管に合わせて「通常」か「フレキ」を選ぶ<br />・後日:別の日にあらためて復旧に行く場合。<br />&#12288;→ 行く人数(1名/2名)を選ぶ</div>
 
               <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 出てくる金額について</div>
               <div style={{ marginBottom: 10 }}>・「インテリア出し」＝元請け(担当者)に出す金額。原価や社内価格ではない。<br />・あくまで概算。お客様には「目安」として伝えればOK。<br />・正確な金額は見積書で出す。</div>
