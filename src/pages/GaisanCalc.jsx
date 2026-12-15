@@ -255,7 +255,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
               <div style={{ marginBottom: 10 }}>「復旧工事」のだいたいの金額だけ。<br />※漏水の「調査費」は入っていません(調査費は別)。</div>
 
               <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 復旧工事って?</div>
-              <div style={{ marginBottom: 10 }}>漏水を直したあと、壊した壁や床をもとに戻す工事のこと。</div>
+              <div style={{ marginBottom: 10 }}>漏水した配管を直す工事のこと。</div>
 
               <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 今日 / 後日 のちがい</div>
               <div style={{ marginBottom: 10 }}>・今日(調査と同時):調査に行って、その日のうちに復旧まで終わらせた場合。工事費は配管の種類(通常/フレキ)で決まる。<br />・後日:別の日にあらためて復旧に行く場合。工事費は行く人数(1名/2名)で決まる。</div>
