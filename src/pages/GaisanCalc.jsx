@@ -231,11 +231,6 @@ export default function GaisanCalc({ cust, pp, nav }) {
       </div>
 
       <div style={{ padding: "16px 16px 40px", maxWidth: 560, margin: "0 auto" }}>
-        {/* 作成中のお知らせ(まだ本番運用しないため) */}
-        <div style={{ background: "#FEF3C7", border: "1.5px solid #FDE68A", borderRadius: 12, padding: "12px 14px", marginBottom: 12, color: "#92400E", fontWeight: 800, fontSize: 13, textAlign: "center" }}>
-          🚧 作成中です。まだ正式な金額には使わないでください
-        </div>
-
         {/* このツールの説明 */}
         <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.07)", marginBottom: 12, textAlign: "center" }}>
           <div style={{ fontSize: 13, color: "#374151", fontWeight: 700 }}>使った材料をタップして、上から順に進めてください</div>
