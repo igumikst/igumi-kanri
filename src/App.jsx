@@ -4,7 +4,7 @@ import { DEFAULT_LINKS, DEFAULT_TILE_CONF, DEFAULT_CUST } from "./lib/constants"
 import { Modal, Inp } from "./components/UI";
 import { PCSidebar, PCRightPanel, FloatLauncher } from "./components/Layout";
 import { consumeResumePage, rememberCurrentPage } from "./lib/androidResume";
-import { installBackNav, goPage } from "./lib/backNav";
+import { installBackNav, goPage, savedBackPage } from "./lib/backNav";
 import Home from "./pages/Home";
 import Projects from "./pages/Projects";
 import Companies from "./pages/Companies";
@@ -48,13 +48,17 @@ import RoughEstimate from "./pages/RoughEstimate";
 // OSの他のページ・データは一切読み込まない(報告書ツールのように、URLを渡して使ってもらう用)
 const SOLO_TOOL = new URLSearchParams(window.location.search).get("tool");
 
+// アプリを開いたときの、いちばん最初の画面。ベルーガ専用の入り口(/?page=beluga)ならベルーガ、PC(768px以上)なら案件管理、スマホならホーム。
+// 戻るボタンの履歴(backNav)の「いちばん下の画面」としても使う
+const defaultPage = () => (new URLSearchParams(window.location.search).get("page") === "beluga" ? "beluga" : window.innerWidth >= 768 ? "projects" : "home");
+
 export default function App() {
   // アプリを開いた直後だけ、PC(isPCと同じ判定。768px以上)なら案件管理から始める(第8弾テーマ24)。
-  // tel:発信からの復帰(consumeResumePage)があれば、それを優先する。
+  // tel:発信からの復帰(consumeResumePage)があれば、それを優先する。次に、自動の再読み込みのあとは、履歴に残っている「いまの画面」(savedBackPage)を使う
   // この初期値はuseStateの初期化関数として一度だけ評価されるため、画面幅を後で変えても
   // 再評価されない(ユーザーがnav("home")を選んだ後に勝手にページが切り替わることもない)
   // ベルーガ専用の入り口(/?page=beluga)。ブックマークや仲間への共有用。この印があるときだけ、最初にベルーガを開く
-  const [page, setPage] = useState(() => consumeResumePage() || (new URLSearchParams(window.location.search).get("page") === "beluga" ? "beluga" : window.innerWidth >= 768 ? "projects" : "home"));
+  const [page, setPage] = useState(() => consumeResumePage() || savedBackPage() || defaultPage());
   const [cos, setCos] = useState([]);
   const [pjs, setPjs] = useState([]);
   const [tks, setTks] = useState([]);
@@ -127,7 +131,7 @@ export default function App() {
   const firstPageRef = useRef(page);
   useEffect(() => {
     if (SOLO_TOOL === "zairyo") return undefined; // 協力業者用の専用画面は、画面が1つだけなので対象外
-    return installBackNav({ initialPage: firstPageRef.current, onPage: p => { setPage(p); setModal(null); } });
+    return installBackNav({ initialPage: firstPageRef.current, rootPage: defaultPage(), onPage: p => { setPage(p); setModal(null); } });
   }, []);
   useEffect(() => { rememberCurrentPage(page); }, [page]); // 自動の再読み込みのあとも、見積書作成の画面に戻れるように、いまの画面を覚える
 

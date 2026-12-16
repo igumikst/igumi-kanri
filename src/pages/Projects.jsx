@@ -62,6 +62,7 @@ export default function Projects({ pjs, wonQuotes, setWonQuotes, submittedQuotes
   const [fltOpen, setFltOpen] = useState(false);
   const [conf, setConf] = useState(null);
   const [editP, setEditP] = useState(null);
+  useBackClose(() => setEditP(null), !!editP); // Androidの戻るボタンで、案件の編集を閉じて詳細に戻る
   const blankP = { name: "", status: "発注待ち", clientId: "", branchId: "", salesRepId: "", salesRep: "", inCharge: "", subIds: [], amount: "", gp: "", qDate: "", respondedAt: todayStr(), constructionType: "自社のみ" };
   const [nP, setNP] = useState(blankP);
 
