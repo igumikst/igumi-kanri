@@ -4,10 +4,12 @@ import { TEMPLATE_CATS } from "../lib/constants";
 import { Hdr, Confirm } from "../components/UI";
 import { PCSidebar, PCRightPanel, FloatLauncher } from "../components/Layout";
 import { describeError } from "../lib/errorMessage";
+import { useBackClose } from "../lib/useBackClose";
 
 export default function Templates({ pjs, submittedQuotes, wonQuotes, cos, tks, links, cust, isPC, pp, nav, rpOpen, setRpOpen, finFiles, tmplFiles, setTmplFiles, fishWeather, tileConf, SB_W, RP_W }) {
   const [tmplCat, setTmplCat] = useState(null);
   const [tmplPrev, setTmplPrev] = useState(null);
+  useBackClose(() => { if (tmplPrev) setTmplPrev(null); else setTmplCat(null); }, !!(tmplPrev || tmplCat)); // Androidの戻るボタンで、プレビュー/カテゴリを閉じる
   const [conf, setConf] = useState(null);
   const pending = tks.filter(t => !t.done);
 

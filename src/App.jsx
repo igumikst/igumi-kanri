@@ -1,9 +1,10 @@
-﻿import { useState, useEffect } from "react";
+﻿import { useState, useEffect, useRef } from "react";
 import { supabase } from "./lib/supabase";
 import { DEFAULT_LINKS, DEFAULT_TILE_CONF, DEFAULT_CUST } from "./lib/constants";
 import { Modal, Inp } from "./components/UI";
 import { PCSidebar, PCRightPanel, FloatLauncher } from "./components/Layout";
 import { consumeResumePage, rememberCurrentPage } from "./lib/androidResume";
+import { installBackNav, goPage } from "./lib/backNav";
 import Home from "./pages/Home";
 import Projects from "./pages/Projects";
 import Companies from "./pages/Companies";
@@ -122,6 +123,12 @@ export default function App() {
   }, []);
 
   useEffect(() => { if (SOLO_TOOL !== "zairyo") loadAll(); }, []);
+  // Androidの戻るボタン(ブラウザの戻る)で、前の画面に戻れるようにする。画面を移るたびに履歴を積む(lib/backNav.js)
+  const firstPageRef = useRef(page);
+  useEffect(() => {
+    if (SOLO_TOOL === "zairyo") return undefined; // 協力業者用の専用画面は、画面が1つだけなので対象外
+    return installBackNav({ initialPage: firstPageRef.current, onPage: p => { setPage(p); setModal(null); } });
+  }, []);
   useEffect(() => { rememberCurrentPage(page); }, [page]); // 自動の再読み込みのあとも、見積書作成の画面に戻れるように、いまの画面を覚える
 
   useEffect(() => {
@@ -199,7 +206,7 @@ export default function App() {
   const saveCustomize = async (newCust) => { setCust(newCust); await saveHomeSetting("customize", newCust); };
   const saveFishBoats = async (boats) => { setFishBoats(boats); await saveHomeSetting("fishing_boats", boats); };
 
-  const nav = p => { setPage(p); setModal(null); };
+  const nav = p => { goPage(p); setPage(p); setModal(null); };
   const pp = isPC ? { marginLeft: SB_W, marginRight: rpOpen ? RP_W : 32 } : {};
   const commonProps = { pjs, cos, tks, links, cust, isPC, pp, nav, rpOpen, setRpOpen, finFiles, tmplFiles, fishWeather, tileConf, SB_W, RP_W, salesReps, setSalesReps, branches, setBranches, crews, setCrews, wonQuotes, setWonQuotes, submittedQuotes, setSubmittedQuotes };
   const quoteProps = { ...commonProps, quoteProjectId, setPjs, setCos, setQuoteImportCtx, setOpenProjectId, openQuoteId, setOpenQuoteId };

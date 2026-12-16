@@ -4,6 +4,7 @@ import { Modal, Inp, Confirm } from "../components/UI";
 import { PCSidebar, PCRightPanel, FloatLauncher } from "../components/Layout";
 import { describeError } from "../lib/errorMessage";
 import { yearsToCreate, monthsToCreate } from "../lib/financeYm";
+import { useBackClose } from "../lib/useBackClose";
 
 const DEFAULT_FINANCE_ITEMS = [
   { id: "invoice",    label: "請求書PDF",   icon: "🧾" },
@@ -741,6 +742,11 @@ export default function Finance({ pjs, submittedQuotes, wonQuotes, cos, tks, lin
     setFolderPath(newPath);
     setFinItem(finFolders.find(f => f.id === parentInfo.id) || parentInfo);
   };
+
+  // Androidの戻るボタン: ファイルのプレビューを開いていれば閉じる。そうでなければ、ヘッダーの「←」と同じく、ひとつ上のフォルダ(または一覧)に戻る
+  useBackClose(() => {
+    if (finPrev) { setFinPrev(null); setPendingDelete(false); } else goBackFromFolder();
+  }, !!(finPrev || finItem));
 
   const openAddFolder = (parentId) => {
     setAddParentId(parentId);
