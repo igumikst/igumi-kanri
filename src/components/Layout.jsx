@@ -3,6 +3,8 @@ import { supabase } from "../lib/supabase";
 import { PRIO, PROJECT_STATS_SINCE, STORAGE_LIMIT_MB } from "../lib/constants";
 import { LineIcon } from "./UI";
 import { visibleProjects } from "../lib/projectMerge";
+import { useAuth } from "../lib/authContext";
+import { canAccessPage } from "../lib/permissions";
 
 const SB_W = 180, RP_W = 220;
 
@@ -54,6 +56,7 @@ export const FloatLauncher = ({ links, isPC, nav }) => {
 };
 
 export const PCSidebar = ({ cust, tileConf, pjs, cos, pending, page, nav, setModal, setEc, SB_W, submittedQuotes = [] }) => {
+  const { me } = useAuth(); // 権限がない画面は、サイドバーに出さない
   // 進行中案件の期間の基準は「対応日」(無ければ登録日)。
   // 進行中 = 未発注(発注前の見積がある案件)。案件のstatusは使わない(第8弾テーマ3)
   const submittedProjectIds = new Set(submittedQuotes.map(q => q.project_id));
@@ -155,7 +158,7 @@ export const PCSidebar = ({ cust, tileConf, pjs, cos, pending, page, nav, setMod
           </div>
         </div>
         <div style={{ flex: 1, paddingTop: 6 }}>
-          {tileConf.filter(t => t.visible).map(t => {
+          {tileConf.filter(t => t.visible && canAccessPage(me, t.key)).map(t => {
             const isAct = page === t.key;
             const sub = t.key === "projects" ? `${active.length}件進行中` : t.key === "companies" ? `${cos.length}社` : t.key === "tasks" ? `未完了 ${pending.length}件` : t.sub;
             const isFinance = t.key === "finance";

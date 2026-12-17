@@ -5,6 +5,8 @@ import AiAssistModal from "../components/AiAssistModal";
 import { supabase } from "../lib/supabase";
 import { HOMEPAGE_URL, BLOG_LIST_URL, PROJECT_STATS_SINCE, STORAGE_LIMIT_MB } from "../lib/constants";
 import { visibleProjects } from "../lib/projectMerge";
+import { useAuth } from "../lib/authContext";
+import { canAccessPage } from "../lib/permissions";
 
 const NAVY = "#122a4a";
 const SCHEDULE_BLUE = "#1a56a0";
@@ -47,6 +49,7 @@ const Pill = ({ children, onClick }) => (
 );
 
 export default function Home({ pjs, submittedQuotes, wonQuotes, cos, tks, links, cust, tileConf, tileEdit, setTileEdit, saveTileConf, saveCustomize, weather, weekWeather, fishWeather, isPC, pp, nav, setModal, setEc, ec, rpOpen, setRpOpen, finFiles, tmplFiles, SB_W, RP_W, boardPosts, calls, setCalls }) {
+  const { me } = useAuth(); // 権限がないタイルは、ホームに出さない
   const [editTile, setEditTile] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [pwModal, setPwModal] = useState(false);
@@ -96,7 +99,7 @@ export default function Home({ pjs, submittedQuotes, wonQuotes, cos, tks, links,
   const pendingCallsCount = pendingCalls.length;
   const todayLabel = new Date().toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" });
 
-  const tiles = tileConf.filter(t => t.visible || tileEdit).map(t => ({
+  const tiles = tileConf.filter(t => (t.visible || tileEdit) && canAccessPage(me, t.key)).map(t => ({
     ...t,
     sub: t.key === "projects" ? `${active.length}件進行中` : t.key === "companies" ? `${cos.length}社登録` : t.key === "tasks" ? `未完了 ${pending.length}件` : t.sub
   }));

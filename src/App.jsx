@@ -35,6 +35,9 @@ import AiKnowledge from "./pages/AiKnowledge";
 import Reports from "./pages/Reports";
 import Dashboard from "./pages/Dashboard";
 import SwipeHome from "./components/SwipeHome";
+import NoAccess from "./components/NoAccess";
+import { useAuth } from "./lib/authContext";
+import { canAccessPage } from "./lib/permissions";
 import Quotes from "./pages/Quotes";
 import QuoteImport from "./pages/QuoteImport";
 import NoteQuote from "./pages/NoteQuote";
@@ -58,6 +61,7 @@ export default function App() {
   // この初期値はuseStateの初期化関数として一度だけ評価されるため、画面幅を後で変えても
   // 再評価されない(ユーザーがnav("home")を選んだ後に勝手にページが切り替わることもない)
   // ベルーガ専用の入り口(/?page=beluga)。ブックマークや仲間への共有用。この印があるときだけ、最初にベルーガを開く
+  const { me } = useAuth(); // ログイン中の人(ログインのスイッチが無いときは null)
   const [page, setPage] = useState(() => consumeResumePage() || savedBackPage() || defaultPage());
   const [cos, setCos] = useState([]);
   const [pjs, setPjs] = useState([]);
@@ -241,7 +245,7 @@ export default function App() {
   if (page === "companies") return <Companies {...commonProps} setCos={setCos} />;
   if (page === "tasks") return <Tasks {...commonProps} setTks={setTks} />;
   if (page === "links") return <Links {...commonProps} setLinks={setLinks} />;
-  if (page === "finance") return <Finance {...commonProps} setFinFiles={setFinFiles} finFolders={finFolders} setFinFolders={setFinFolders} />;
+  if (page === "finance") return canAccessPage(me, "finance") ? <Finance {...commonProps} setFinFiles={setFinFiles} finFolders={finFolders} setFinFolders={setFinFolders} /> : <NoAccess nav={nav} />; // 権限がない人は、履歴・再読み込み・直接のURLで来ても入れない
   if (page === "templates") return <Templates {...commonProps} setTmplFiles={setTmplFiles} />;
   if (page === "estimate") return <Estimate {...commonProps} />;
   if (page === "weeklyquotes") return <WeeklyQuotes {...commonProps} setQuoteProjectId={setQuoteProjectId} setOpenQuoteId={setOpenQuoteId} setOpenProjectId={setOpenProjectId} />;
