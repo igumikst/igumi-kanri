@@ -12,12 +12,12 @@ export function isOpenEntry() {
   return new URLSearchParams(window.location.search).get("tool") === "zairyo";
 }
 
-// Supabase Auth のパスワードは「6文字以上」が条件。画面で入れるのは4桁などの短い数字なので、
-// 入れた文字の前後に決まった文字を足して、6文字以上にして渡す。
-// ※ api/staff-admin.js(人を追加する側)にも同じ関数がある。2か所は、必ず同じにすること
+// 画面で入れたパスワードを、そのまま Supabase Auth に渡す(足したり挟んだりしない)。
+// 「ログインで入れるパスワード = Supabase に登録するパスワード」にして、人を増やすときに迷わないようにする。
+// 全角→半角にそろえて、前後の空白だけ取る。Supabase Auth のパスワードは6文字以上が条件。
+// ※ 人を追加する側(段階③のサーバー)も、必ずこの関数と同じ処理にすること
 export function toAuthSecret(raw) {
-  const s = String(raw ?? "").normalize("NFKC").trim();
-  return `igumi!${s}!os`;
+  return String(raw ?? "").normalize("NFKC").trim();
 }
 
 export const LOGIN_MESSAGES = {
