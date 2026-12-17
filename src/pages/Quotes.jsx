@@ -27,6 +27,7 @@ import { exportQuotePdf } from "../lib/quoteExport/buildQuotePdf";
 import { getValidDeviceAssigneeName, setDeviceAssigneeName } from "../lib/deviceAssignee";
 import { quoteDateLine } from "../lib/quoteDates";
 import { applyRate, MARKUP_CHOICE_OPTIONS, CUSTOM_RATE_MIN, CUSTOM_RATE_MAX, resolveMarkupChoice, rateFromChoice, resolveDefaultMarkupFor } from "../lib/quoteImport/markup";
+import { useBackClose } from "../lib/useBackClose";
 
 // 見積の状態は、画面上は「発注前」「完工済」の2つだけ。DBの値は既存の制約に合わせる
 // (発注前=submitted / 完工済=won)。既存の下書き(draft)・失注(lost)は、画面では発注前と表示する
@@ -63,6 +64,7 @@ export default function Quotes({ branches, pjs, submittedQuotes, wonQuotes, setW
   const pending = tks.filter(t => !t.done);
 
   const [view, setView] = useState("list");
+  useBackClose(() => setView("list"), view !== "list"); // Androidの戻るボタンで、見積の編集から一覧に戻る
   const [quotes, setQuotes] = useState([]);
   const [quoteFiles, setQuoteFiles] = useState([]);
   const [reportFiles, setReportFiles] = useState([]);

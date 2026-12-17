@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "../lib/supabase";
+import { TAX_RATE_PERCENT } from "../lib/quoteExport/loadQuoteForExport";
 
 // 概算費用計算(現場用・2026-11-30)
 // お客さんに「だいたいいくら?」と聞かれたとき、現場の人がスマホで、その場で概算を出す画面。
@@ -12,6 +13,7 @@ import { supabase } from "../lib/supabase";
 // 単価は社外に知られたくないため。合計の計算には使うので、データとしては読んでいる)。
 // 金額はあくまで概算: 正式な金額は見積書で出す前提(コピーする文章にもその一言を入れる)。
 
+const yen = (n) => "¥" + Math.round(Number(n) || 0).toLocaleString();
 const norm = (s) => (s == null ? "" : String(s)).normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const FEE_MARK = norm("漏水配管修繕工事費"); // この名前の項目は、グループの基本工事費
 // 2つのモード。survey=調査復旧(これまでの「概算に出す」を引き継ぐ) / restore=復旧のみ
@@ -32,6 +34,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const [picked, setPicked] = useState([]);
   const [manual, setManual] = useState({ name: "", price: "" }); // その場だけの手入力(保存しない)
   const [copied, setCopied] = useState(false);
+  const [showHelp, setShowHelp] = useState(false); // 「はじめての人へ」の説明を開いてるか
   const [propName, setPropName] = useState(""); // 物件名(任意。コピー文の先頭に入る)
   const [memo, setMemo] = useState(""); // 備考(任意。コピー文の最後に入る)
   const [persons, setPersons] = useState(1); // 後日モードの人数(1 or 2)。これで基本料金が変わる
@@ -173,24 +176,26 @@ export default function GaisanCalc({ cust, pp, nav }) {
   const rangeLow = subtotal > 0 ? Math.round(subtotal / 10000) * 10000 : 0;
   const rangeHigh = rangeLow + 10000;
   const rangeText = subtotal <= 0 ? "" : rangeLow === 0 ? "1万円以内" : `${rangeLow / 10000}万〜${rangeHigh / 10000}万円`;
+  // 税込のおおよその額(社内の目安用・画面にだけ出す)。幅の上下に消費税を足しただけのざっくり値
+  const taxFactor = 1 + TAX_RATE_PERCENT / 100;
+  const taxInclText = subtotal <= 0 ? "" : rangeLow === 0 ? `税込 約 ${yen(10000 * taxFactor)}以内` : `税込 約 ${yen(rangeLow * taxFactor)}〜${yen(rangeHigh * taxFactor)}`;
   // 「金額を出す」を押したときの選択と、今の選択が同じときだけ金額を表示。選択(材料・今日後日・人数)が変わると自動で隠れる
   const selectionSig = useMemo(() => JSON.stringify([mode, persons, picked.map((p) => [p.key, p.qty])]), [mode, persons, picked]);
   const revealed = revealedSig !== null && revealedSig === selectionSig;
 
   const copyText = async () => {
     // 項目ごとの金額は入れない(トータルだけ)
-    const lines = [
-      // 後日は「基本料金(人数ぶん)」が主役。金額は出さず、何名ぶんかだけ添える
-      ...(mode === "restore" ? [`・後日の復旧(${persons}名)`] : []),
-      ...picked.map((p) => `・${p.name}${p.spec ? `(${p.spec})` : ""} ×${Number(p.qty) || 0}${p.unit || ""}`),
-    ];
+    const lines = picked.map((p) => `・${p.name}${p.spec ? `(${p.spec})` : ""} ×${Number(p.qty) || 0}${p.unit || ""}`);
     const text = [
       "【概算のご案内】",
       ...(propName.trim() ? [propName.trim()] : []),
+      // 案件名の1行下に、どちらの復旧かを・なしで入れる(虎生の指示 2026-12-12)
+      // 今日=調査時の復旧工事費 / 後日=後日復旧工事費(人数)
+      mode === "restore" ? `後日復旧工事費(${persons}名)` : "調査時の復旧工事費",
       "",
       ...lines,
       "",
-      `概算 ${rangeText}`,
+      `概算 ${rangeText}(税抜)`,
       ...(memo.trim() ? ["", "【備考】", memo.trim()] : []),
     ].join("\n");
     const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1800); };
@@ -226,14 +231,37 @@ export default function GaisanCalc({ cust, pp, nav }) {
       </div>
 
       <div style={{ padding: "16px 16px 40px", maxWidth: 560, margin: "0 auto" }}>
-        {/* 作成中のお知らせ(まだ本番運用しないため) */}
-        <div style={{ background: "#FEF3C7", border: "1.5px solid #FDE68A", borderRadius: 12, padding: "12px 14px", marginBottom: 12, color: "#92400E", fontWeight: 800, fontSize: 13, textAlign: "center" }}>
-          🚧 作成中です。まだ正式な金額には使わないでください
-        </div>
-
         {/* このツールの説明 */}
         <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.07)", marginBottom: 12, textAlign: "center" }}>
           <div style={{ fontSize: 13, color: "#374151", fontWeight: 700 }}>使った材料をタップして、上から順に進めてください</div>
+          <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 4 }}>※復旧工事分の概算です(調査費は別)</div>
+        </div>
+
+        {/* はじめての人へ(用語と使い方。普段は閉じていて、タップで開く) */}
+        <div style={{ marginBottom: 12 }}>
+          <button onClick={() => setShowHelp((v) => !v)}
+            style={{ width: "100%", padding: "14px 16px", borderRadius: 12, border: "2px solid #2563EB", background: "#EFF6FF", color: "#1A3A5C", fontWeight: 800, fontSize: 15, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", boxShadow: "0 2px 8px rgba(37,99,235,0.18)" }}>
+            <span>ℹ️ はじめての人へ(用語と使い方)</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#2563EB" }}>{showHelp ? "▲ 閉じる" : "▼ 開く"}</span>
+          </button>
+          {showHelp && (
+            <div style={{ marginTop: 8, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1.5px solid #E5E7EB", fontSize: 13, color: "#374151", lineHeight: 1.75 }}>
+              <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ このツールで出るのは?</div>
+              <div style={{ marginBottom: 10 }}>「復旧工事」のだいたいの金額だけ。<br />※漏水の「調査費」は入っていません(調査費は別)。</div>
+
+              <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 復旧工事って?</div>
+              <div style={{ marginBottom: 10 }}>漏水した配管を直す工事のこと。</div>
+
+              <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 今日 / 後日 のちがい</div>
+              <div style={{ marginBottom: 10 }}>・今日(調査と同時):調査に行って、その日のうちに復旧まで終わらせた場合。<br />&#12288;→ 使った配管に合わせて「通常」か「フレキ」を選ぶ<br />・後日:別の日にあらためて復旧に行く場合。<br />&#12288;→ 行く人数(1名/2名)を選ぶ</div>
+
+              <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 出てくる金額について</div>
+              <div style={{ marginBottom: 10 }}>・「インテリア出し」＝元請け(担当者)に出す金額。原価や社内価格ではない。<br />・あくまで概算。担当者には「目安」として伝えればOK。<br />・正確な金額は見積書で出す。</div>
+
+              <div style={{ fontWeight: 800, color: "#1A3A5C" }}>■ 使い方</div>
+              <div>1. 材料をタップで選ぶ(＋/−で数量)<br />2.「金額を出す」を押す<br />3. 出た「◯万〜◯万円」をコピーして貼る</div>
+            </div>
+          )}
         </div>
 
         {/* 項目(2種類のタブ+検索)。材料はここで選ぶ。選んだら下のカードに金額が出る */}
@@ -266,7 +294,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
               このタブに項目がありません。<br />下の「その場だけの手入力」で金額を入れられます
             </div>
           ) : (
-            <div style={{ maxHeight: 340, overflowY: "auto" }}>
+            <div style={{ maxHeight: 340, overflowY: "auto", overflowX: "hidden", paddingRight: 10 }}>
               {shown.map((it) => {
                 const q = pickedQty[`db:${it.id}`] || 0;
                 return (
@@ -369,13 +397,15 @@ export default function GaisanCalc({ cust, pp, nav }) {
                   <>
                 <div style={{ paddingTop: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>概算の目安{mode === "restore" ? "(基本料金込み)" : ""}</span>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: "#374151" }}>概算の目安(税抜)</span>
                     <span style={{ fontSize: 24, fontWeight: 900, color: "#E07B39" }}>{rangeText}</span>
                   </div>
+                  {/* 税込のおおよそ(社内の目安用)。担当者に伝えるのは税抜の幅 */}
+                  <div style={{ fontSize: 11, color: "#9CA3AF", textAlign: "right" }}>{taxInclText}</div>
                 </div>
                 {/* あくまで概算の注意(金額のすぐ下に出す) */}
                 <div style={{ fontSize: 12, color: "#9A3412", background: "#FEF3C7", borderRadius: 8, padding: "8px 10px", marginTop: 10, fontWeight: 700, textAlign: "center" }}>
-                  ⚠ この金額はインテリア出しの概算金額です。<br />お客様には「目安」としてお伝えください
+                  ⚠ この金額はインテリア出しの概算金額です。<br />担当者には「目安」としてお伝えください
                 </div>
                 {/* 物件名(任意。コピー文の先頭に入る) */}
                 <div style={{ marginTop: 12 }}>

@@ -318,7 +318,7 @@ body.ext-mode .ext-hide{display:none!important}
         <option value="640">小（640px）</option>
       </select>
     </div>
-    <div class="field" style="margin-top:10px">
+    <div class="field" id="cover-logo-field" style="margin-top:10px">
       <div style="font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600">自社案件ロゴ</div>
       <label class="check-row">
         <input type="checkbox" id="cover-logo">
@@ -820,8 +820,14 @@ const COVER_LOGO_URL='/igumi-logo.jpg';
 let coverLogoBase64Cache=null;
 let coverLogoDataUrlCache=null;
 
+// 表紙のIGUMIロゴ機能のスイッチ。false の間は、チェックの欄を隠して、PDF・Excelにもロゴを入れない。
+// 保存データに「ロゴあり」が残っていても入らない。また使うときは true にするだけで元に戻る
+// (2026-12-12: しばらく使わないので false)
+const COVER_LOGO_FEATURE=false;
+if(!COVER_LOGO_FEATURE){const logoField=document.getElementById('cover-logo-field');if(logoField)logoField.style.display='none';}
+
 function isCoverLogoEnabled(){
-  return !!document.getElementById('cover-logo')?.checked;
+  return COVER_LOGO_FEATURE&&!!document.getElementById('cover-logo')?.checked;
 }
 
 function buildPdfCoverLogoHtml(logoSrc){

@@ -1,4 +1,5 @@
 import { STATUS_STYLE } from "../lib/constants";
+import { useBackClose } from "../lib/useBackClose";
 
 // LINEを連想させる、自作のシンプルな吹き出しSVGアイコン(公式ロゴは使用しない)
 export const LineIcon = ({ size = 20, style }) => (
@@ -13,7 +14,9 @@ export const Inp = ({label,...p}) => (<div style={{marginBottom:10}}>{label&&<di
 
 export const Sel = ({label,opts,...p}) => (<div style={{marginBottom:10}}>{label&&<div style={{fontSize:11,color:"#6B7280",marginBottom:3}}>{label}</div>}<select {...p} style={{width:"100%",padding:"8px 10px",borderRadius:8,border:"1.5px solid #E5E7EB",fontSize:13,background:"#FAFAFA",boxSizing:"border-box",color:"#1F2937"}}>{opts.map(o=><option key={o}>{o}</option>)}</select></div>);
 
-export const Modal = ({title,onClose,onSave,children}) => (
+export const Modal = ({title,onClose,onSave,children}) => {
+  useBackClose(onClose); // Androidの戻るボタンで閉じる
+  return (
   <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.45)",zIndex:300,display:"flex",alignItems:"flex-end"}}>
     <div style={{background:"#fff",borderRadius:"20px 20px 0 0",padding:"20px 20px 40px",width:"100%",maxHeight:"90vh",overflowY:"auto",boxSizing:"border-box"}}>
       <div style={{width:40,height:4,background:"#E5E7EB",borderRadius:2,margin:"0 auto 16px"}}/>
@@ -24,8 +27,8 @@ export const Modal = ({title,onClose,onSave,children}) => (
       {children}
       {onSave&&<button onClick={onSave} style={{width:"100%",padding:13,background:"#1A3A5C",color:"#fff",border:"none",borderRadius:12,fontWeight:800,fontSize:15,cursor:"pointer",marginTop:6}}>保存する</button>}
     </div>
-  </div>
-);
+  </div>  );
+};
 
 export const Hdr = ({title,back,right}) => (
   <div style={{background:"#1A3A5C",color:"#fff",padding:"14px 18px",display:"flex",alignItems:"center",gap:10,position:"sticky",top:0,zIndex:50}}>
@@ -36,7 +39,9 @@ export const Hdr = ({title,back,right}) => (
   </div>
 );
 
-export const Confirm = ({msg,onCancel,onOk,okLabel="削除する",okColor="#DC2626",extra}) => (
+export const Confirm = ({msg,onCancel,onOk,okLabel="削除する",okColor="#DC2626",extra}) => {
+  useBackClose(onCancel); // Androidの戻るボタンで、キャンセル扱いで閉じる
+  return (
   <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:400,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 24px"}}>
     <div style={{background:"#fff",borderRadius:16,padding:24,width:"100%",maxWidth:320}}>
       <div style={{fontSize:24,textAlign:"center",marginBottom:12}}>⚠️</div>
@@ -49,5 +54,5 @@ export const Confirm = ({msg,onCancel,onOk,okLabel="削除する",okColor="#DC26
         <button onClick={onOk} style={{flex:1,padding:12,background:okColor,color:"#fff",border:"none",borderRadius:10,fontWeight:800,cursor:"pointer"}}>{okLabel}</button>
       </div>
     </div>
-  </div>
-);
+  </div>  );
+};

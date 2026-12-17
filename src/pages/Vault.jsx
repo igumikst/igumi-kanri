@@ -5,6 +5,7 @@ import { PCSidebar, PCRightPanel, FloatLauncher } from "../components/Layout";
 import { describeError } from "../lib/errorMessage";
 import { dateJp } from "../lib/constants";
 import { VAULT_BUCKET, VAULT_FILE_MAX_SIZE, VAULT_STARTER_FOLDERS, vaultExt, vaultIcon, vaultSize, openVaultFile, vaultIsImage, vaultThumbUrls } from "../lib/vault";
+import { useBackClose } from "../lib/useBackClose";
 
 const NAVY = "#1A3A5C";
 const card = { background: "#fff", borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: "0 1px 4px rgba(0,0,0,0.08)" };
@@ -59,6 +60,7 @@ export default function Vault({ pjs, submittedQuotes, wonQuotes, cos, tks, links
     while (id && folderMap[id] && list.length < 20) { list.unshift(folderMap[id]); id = folderMap[id].parent_id; }
     return list;
   }, [curId, folderMap]);
+  useBackClose(() => setCurId(folderMap[curId]?.parent_id || null), !!curId); // Androidの戻るボタンで、ひとつ上のフォルダに戻る
 
   const vis = x => showHidden || !x.hidden_at;
   const subFolders = folders.filter(f => (f.parent_id || null) === curId && vis(f));

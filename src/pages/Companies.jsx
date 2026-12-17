@@ -6,6 +6,7 @@ import { PCSidebar, PCRightPanel, FloatLauncher } from "../components/Layout";
 import { MARKUP_CHOICE_OPTIONS, CUSTOM_RATE_MIN, CUSTOM_RATE_MAX, resolveMarkupChoice } from "../lib/quoteImport/markup";
 import { addContact, updateContact, deleteContact, findDuplicateContact, findDuplicateSalesRep, resolveContactBranchId, contactBranchName } from "../lib/contacts";
 import { visibleProjects } from "../lib/projectMerge";
+import { useBackClose } from "../lib/useBackClose";
 
 const markupSelStyle = { padding: "5px 8px", borderRadius: 6, border: "1.5px solid #E5E7EB", fontSize: 12, background: "#fff", color: "#1F2937" };
 const markupInputStyle = { width: 90, padding: "5px 8px", borderRadius: 6, border: "1.5px solid #E5E7EB", fontSize: 12, color: "#1F2937" };
@@ -49,6 +50,7 @@ function MarkupDefaultEditor({ value, onSave, unsetLabel }) {
 export default function Companies({ pjs, submittedQuotes, wonQuotes, cos, setCos, cust, isPC, pp, nav, rpOpen, setRpOpen, finFiles, tmplFiles, fishWeather, links, tileConf, tks, SB_W, RP_W, branches, setBranches, salesReps, setSalesReps }) {
   const [selC, setSelC] = useState(null);
   const [selCt, setSelCt] = useState(null);
+  useBackClose(() => { if (selCt) setSelCt(null); else setSelC(null); }, !!(selCt || selC)); // Androidの戻るボタンで、詳細を閉じる(ヘッダーの「←」と同じ動き)
   const [modal, setModal] = useState(null);
   const [fltT, setFltT] = useState("すべて");
   const [schC, setSchC] = useState("");
