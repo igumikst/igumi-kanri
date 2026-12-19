@@ -224,7 +224,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <button onClick={() => nav("home")} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", borderRadius: 8, padding: "6px 12px", fontSize: 13, cursor: "pointer", fontWeight: 700 }}>←</button>
           <div style={{ flex: 1 }}>
-            <div style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>🔧 復旧工事の概算 <span style={{ fontSize: 11, background: "rgba(255,255,255,0.25)", borderRadius: 6, padding: "2px 7px", fontWeight: 700 }}>🚧作成中</span></div>
+            <div style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>🔧 復旧工事の概算</div>
             <div style={{ color: "rgba(255,255,255,0.85)", fontSize: 12, marginTop: 2, fontWeight: 600 }}>復旧作業の金額を算出するツールです</div>
           </div>
         </div>
