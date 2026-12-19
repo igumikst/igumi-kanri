@@ -35,6 +35,7 @@ export default function GaisanCalc({ cust, pp, nav, solo }) {
   const [manual, setManual] = useState({ name: "", price: "" }); // その場だけの手入力(保存しない)
   const [copied, setCopied] = useState(false);
   const [showHelp, setShowHelp] = useState(false); // 「はじめての人へ」の説明を開いてるか
+  const [linkCopied, setLinkCopied] = useState(false); // 外注さん用URLをコピーしたか(共有ボタンの表示用)
   const [propName, setPropName] = useState(""); // 物件名(任意。コピー文の先頭に入る)
   const [memo, setMemo] = useState(""); // 備考(任意。コピー文の最後に入る)
   const [persons, setPersons] = useState(1); // 後日モードの人数(1 or 2)。これで基本料金が変わる
@@ -227,6 +228,17 @@ export default function GaisanCalc({ cust, pp, nav, solo }) {
             <div style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>🔧 復旧工事の概算</div>
             <div style={{ color: "rgba(255,255,255,0.85)", fontSize: 12, marginTop: 2, fontWeight: 600 }}>復旧作業の金額を算出するツールです</div>
           </div>
+          {!solo && (
+            <button
+              onClick={async () => {
+                const url = `${window.location.origin}/?tool=gaisan`;
+                try { await navigator.clipboard.writeText(url); } catch { window.prompt("このURLをコピーしてください", url); }
+                setLinkCopied(true); setTimeout(() => setLinkCopied(false), 1800);
+              }}
+              style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", borderRadius: 8, padding: "6px 10px", fontSize: 11, cursor: "pointer", fontWeight: 700, flexShrink: 0 }}>
+              {linkCopied ? "✅ コピー済" : "🔗 外注さん用URL"}
+            </button>
+          )}
         </div>
       </div>
 
