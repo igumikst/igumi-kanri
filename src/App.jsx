@@ -126,11 +126,11 @@ export default function App() {
     return () => window.removeEventListener("resize", h);
   }, []);
 
-  useEffect(() => { if (SOLO_TOOL !== "zairyo") loadAll(); }, []);
+  useEffect(() => { if (!SOLO_TOOL) loadAll(); }, []);
   // Androidの戻るボタン(ブラウザの戻る)で、前の画面に戻れるようにする。画面を移るたびに履歴を積む(lib/backNav.js)
   const firstPageRef = useRef(page);
   useEffect(() => {
-    if (SOLO_TOOL === "zairyo") return undefined; // 協力業者用の専用画面は、画面が1つだけなので対象外
+    if (SOLO_TOOL) return undefined; // 単体ツール(協力業者・外注用)は画面が1つだけなので対象外
     return installBackNav({ initialPage: firstPageRef.current, rootPage: defaultPage(), onPage: p => { setPage(p); setModal(null); } });
   }, []);
   useEffect(() => { rememberCurrentPage(page); }, [page]); // 自動の再読み込みのあとも、見積書作成の画面に戻れるように、いまの画面を覚える
@@ -225,6 +225,7 @@ export default function App() {
   );
 
   if (SOLO_TOOL === "zairyo") return <MaterialTotal cust={cust} pp={{}} nav={null} solo />;
+  if (SOLO_TOOL === "gaisan") return <GaisanCalc cust={cust} pp={{}} nav={null} solo />;
   if (page === "home") return (
     <SwipeHome
       dashboardOn="right"

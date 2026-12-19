@@ -25,7 +25,7 @@ const MODES = [
 // しばらく固定(虎生の指示 2026-12-05)。金額が変わったら、ここの数字を直すだけでOK。
 const RESTORE_FEE = { 1: 50000, 2: 83000 };
 
-export default function GaisanCalc({ cust, pp, nav }) {
+export default function GaisanCalc({ cust, pp, nav, solo }) {
   const [sections, setSections] = useState([]); // 材料のタブ(今日/後日で共通。1回選べば両方の金額が出る)
   const [mode, setMode] = useState("survey");
   const [tab, setTab] = useState(0);
@@ -222,7 +222,7 @@ export default function GaisanCalc({ cust, pp, nav }) {
     <div style={{ fontFamily: "'Hiragino Sans','Yu Gothic',sans-serif", background: "#F0F4F8", minHeight: "100vh", ...pp }}>
       <div style={{ background: `linear-gradient(135deg,${cust.c1},${cust.c2})`, padding: "16px 20px", position: "sticky", top: 0, zIndex: 50 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={() => nav("home")} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", borderRadius: 8, padding: "6px 12px", fontSize: 13, cursor: "pointer", fontWeight: 700 }}>←</button>
+          {!solo && <button onClick={() => nav("home")} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", borderRadius: 8, padding: "6px 12px", fontSize: 13, cursor: "pointer", fontWeight: 700 }}>←</button>}
           <div style={{ flex: 1 }}>
             <div style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>🔧 復旧工事の概算</div>
             <div style={{ color: "rgba(255,255,255,0.85)", fontSize: 12, marginTop: 2, fontWeight: 600 }}>復旧作業の金額を算出するツールです</div>
