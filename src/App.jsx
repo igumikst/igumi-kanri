@@ -215,6 +215,10 @@ export default function App() {
   const commonProps = { pjs, cos, tks, links, cust, isPC, pp, nav, rpOpen, setRpOpen, finFiles, tmplFiles, fishWeather, tileConf, SB_W, RP_W, salesReps, setSalesReps, branches, setBranches, crews, setCrews, wonQuotes, setWonQuotes, submittedQuotes, setSubmittedQuotes };
   const quoteProps = { ...commonProps, quoteProjectId, setPjs, setCos, setQuoteImportCtx, setOpenProjectId, openQuoteId, setOpenQuoteId };
 
+  // 単体ツール(協力業者・外注用)は自前でデータを読むので、全体の「読み込み中」を待たずに表示する(soloはloadAllを呼ばない=loadingが下がらないため、ここより前で返す)
+  if (SOLO_TOOL === "zairyo") return <MaterialTotal cust={cust} pp={{}} nav={null} solo />;
+  if (SOLO_TOOL === "gaisan") return <GaisanCalc cust={cust} pp={{}} nav={null} solo />;
+
   if (loading) return <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100vh", fontFamily: "'Hiragino Sans',sans-serif", background: "#F0F4F8" }}><div style={{ textAlign: "center" }}><div style={{ fontSize: 32, marginBottom: 12 }}>⚡</div><div style={{ color: "#1A3A5C", fontWeight: 700 }}>読み込み中...</div></div></div>;
 
   if (modal === "cust") return (
@@ -224,8 +228,6 @@ export default function App() {
     </Modal>
   );
 
-  if (SOLO_TOOL === "zairyo") return <MaterialTotal cust={cust} pp={{}} nav={null} solo />;
-  if (SOLO_TOOL === "gaisan") return <GaisanCalc cust={cust} pp={{}} nav={null} solo />;
   if (page === "home") return (
     <SwipeHome
       dashboardOn="right"
