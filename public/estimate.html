@@ -479,7 +479,7 @@ window.onload=()=>{
 const EST_DRAFT_KEY='igumi_est_draft';
 const EST_DRAFT_IDS=['estNo','issueDate','validUntil','clientName','workName','propName','payment','miscRate','miscRate2','discount','taxRate','notes'];
 const EST_DRAFT_CHK=['sfxSama','sfxOnchu','noCover'];
-let estDraftReady=false,estDraftTimer=null; // 起動直後(まだ復元する前)の空の状態で、下書きを上書きしないように、準備ができるまでは保存しない
+let estDraftReady=false,estDraftTimer=null,estTouched=false; // 起動直後(まだ復元する前)の空の状態で、下書きを上書きしないように、準備ができるまでは保存しない
 function estDraftSoon(){clearTimeout(estDraftTimer);estDraftTimer=setTimeout(estDraftSave,400);}
 function estDraftSave(){
   if(!estDraftReady)return;
@@ -490,7 +490,7 @@ function estDraftSave(){
     sessionStorage.setItem(EST_DRAFT_KEY,JSON.stringify({t:Date.now(),v,c,tanto:selTanto,tree:EST_TREE,uid:estUid}));
   }catch(e){}
 }
-function estDraftClear(){clearTimeout(estDraftTimer);try{sessionStorage.removeItem(EST_DRAFT_KEY);}catch(e){}}
+function estDraftClear(){clearTimeout(estDraftTimer);estTouched=false;try{sessionStorage.removeItem(EST_DRAFT_KEY);}catch(e){}}
 const estTreeOk=(list,depth)=>Array.isArray(list)&&depth<12&&list.every(n=>n&&Number.isFinite(n.id)&&(n.kind==='item'||(n.kind==='grp'&&estTreeOk(n.kids,depth+1))));
 const estMaxId=list=>list.reduce((m,n)=>Math.max(m,n.id,n.kind==='grp'?estMaxId(n.kids):0),0);
 function estDraftRestore(){
@@ -506,6 +506,17 @@ function estDraftRestore(){
 }
 document.addEventListener('input',estDraftSoon,true);
 document.addEventListener('change',estDraftSoon,true);
+// 「戻る」(Androidの戻るボタンなど)を押されたとき、親の画面(Estimate.jsx)が、「消えて困る入力があるか」を聞いてくる。
+// あれば、親が「戻っていいですか?」を出す。入力・選択をした / 明細がある / 宛先・工事名・物件名・備考に文字がある、のどれかなら「ある」。
+// 読めなかったとき・迷うときは「ある」と答える(確認を出すほうに倒す)。リセットしたら「ない」に戻る
+document.addEventListener('input',()=>{estTouched=true;},true);
+document.addEventListener('change',()=>{estTouched=true;},true);
+window.estHasInput=function(){
+  try{
+    if(estTouched||EST_TREE.length>0)return true;
+    return ['clientName','workName','propName','notes'].some(id=>{const e=document.getElementById(id);return !!e&&String(e.value||'').trim()!=='';});
+  }catch(e){return true;}
+};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')estDraftSave();}); // 別の画面(ファイルの確認など)へ移るときは、すぐ保存
 window.addEventListener('pagehide',estDraftSave);
 window.addEventListener('load',()=>{estDraftRestore();estDraftReady=true;}); // window.onload(初期値を入れる)のあとに動く

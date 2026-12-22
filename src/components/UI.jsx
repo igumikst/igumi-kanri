@@ -39,7 +39,7 @@ export const Hdr = ({title,back,right}) => (
   </div>
 );
 
-export const Confirm = ({msg,onCancel,onOk,okLabel="削除する",okColor="#DC2626",extra}) => {
+export const Confirm = ({msg,onCancel,onOk,okLabel="削除する",okColor="#DC2626",cancelLabel="キャンセル",extra}) => {
   useBackClose(onCancel); // Androidの戻るボタンで、キャンセル扱いで閉じる
   return (
   <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:400,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 24px"}}>
@@ -50,7 +50,7 @@ export const Confirm = ({msg,onCancel,onOk,okLabel="削除する",okColor="#DC26
       ))}
       {extra}
       <div style={{display:"flex",gap:10}}>
-        <button onClick={onCancel} style={{flex:1,padding:12,background:"#F3F4F6",border:"none",borderRadius:10,fontWeight:700,cursor:"pointer"}}>キャンセル</button>
+        <button onClick={onCancel} style={{flex:1,padding:12,background:"#F3F4F6",border:"none",borderRadius:10,fontWeight:700,cursor:"pointer"}}>{cancelLabel}</button>
         <button onClick={onOk} style={{flex:1,padding:12,background:okColor,color:"#fff",border:"none",borderRadius:10,fontWeight:800,cursor:"pointer"}}>{okLabel}</button>
       </div>
     </div>

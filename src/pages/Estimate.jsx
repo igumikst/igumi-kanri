@@ -1,6 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { QUOTE_FILE_BUCKET } from '../lib/quoteFiles';
+import { Confirm } from '../components/UI';
+import { useBackClose } from '../lib/useBackClose';
+import { goBackForReal } from '../lib/backNav';
 
 // 会社共通の角印。画像は公開リポジトリに入れず、非公開の Storage(quote-files)に置く。
 // 置き場所: system/kakuin/kakuin-<登録した時刻(ミリ秒)>.png。いちばん新しいものを使う(古いものは残る。Storage側で、削除・上書きは許可していないため)
@@ -42,8 +45,22 @@ async function saveSharedKakuin(dataUrl) {
   return dataUrl;
 }
 
-export default function Estimate({ nav }) {
+export default function Estimate() {
   const frameRef = useRef(null);
+  const [askLeave, setAskLeave] = useState(false);
+
+  // 戻るとき(Androidの戻るボタン・左上の「← 戻る」)。入力があれば、「戻っていいですか?」を出す。
+  // 理由: 戻ると、入力した内容が全部消える作りで、運転中などに間違えて押して、消えてしまったため。
+  // 入力があるかは、画面(estimate.html)に聞く。読めなかったときは、あるものとして聞く
+  const hasInput = () => {
+    try {
+      const w = frameRef.current && frameRef.current.contentWindow;
+      if (w && typeof w.estHasInput === 'function') return !!w.estHasInput();
+    } catch { /* 読めなかったときは、あるものとして聞く */ }
+    return true;
+  };
+  const requestLeave = () => { if (hasInput()) setAskLeave(true); else goBackForReal(); };
+  useBackClose(requestLeave); // Androidの戻るボタン(確認の画面が開いているときは、確認の画面のほうが先に閉じる)
 
   // 見積書作成の画面(iframe)との、やりとり。角印を、会社共通のものにそろえるため
   useEffect(() => {
@@ -82,7 +99,7 @@ export default function Estimate({ nav }) {
   return (
     <div style={{ width: '100%', height: '100vh', display: 'flex', flexDirection: 'column' }}>
       <div style={{ background: '#1A3A5C', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-        <button onClick={() => nav('home')} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', borderRadius: 8, padding: '6px 12px', fontSize: 13, cursor: 'pointer', fontWeight: 700 }}>← 戻る</button>
+        <button onClick={requestLeave} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', borderRadius: 8, padding: '6px 12px', fontSize: 13, cursor: 'pointer', fontWeight: 700 }}>← 戻る</button>
         <div style={{ color: '#fff', fontWeight: 800, fontSize: 16 }}>📝 見積書作成</div>
       </div>
       <iframe
@@ -91,6 +108,16 @@ export default function Estimate({ nav }) {
         style={{ flex: 1, width: '100%', border: 'none' }}
         title="見積書作成"
       />
+      {askLeave && (
+        <Confirm
+          msg={"戻っていいですか?\n入力した内容は、消えてしまいます。\n元に戻せません"}
+          okLabel="戻る"
+          okColor="#1A3A5C"
+          cancelLabel="このまま続ける"
+          onCancel={() => setAskLeave(false)}
+          onOk={goBackForReal}
+        />
+      )}
     </div>
   );
 }

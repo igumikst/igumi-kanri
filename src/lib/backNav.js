@@ -153,3 +153,12 @@ export function registerBackClose(fn) {
     if (i >= 0) closers.splice(i, 1);
   };
 }
+
+/**
+ * 「戻っていいですか?」の確認でOKされたあとに、本当に1つ前の画面へ戻る。
+ * 開いている「戻るで閉じる」ものを全部外してから、履歴を1つ戻す
+ */
+export function goBackForReal() {
+  closers.length = 0;
+  history.back();
+}
