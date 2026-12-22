@@ -23,21 +23,18 @@ export default function Projects({ pjs, wonQuotes, setWonQuotes, submittedQuotes
   const [selP, setSelP] = useState(null);
   useBackClose(() => setSelP(null), !!selP); // Androidの戻るボタンで、案件の詳細を閉じて一覧に戻る
 
-  // 他の画面(見積の取り込みなど)から、特定の案件の詳細を開いた状態でこの画面に入る。
-  const [handledOpenProjectId, setHandledOpenProjectId] = useState(null);
-  if (openProjectId && openProjectId !== handledOpenProjectId) {
-    // 取り込み直後などで、まだ一覧(pjs)に対象の案件が入っていないことがある。
-    // その場合は「処理済み」にせず、pjsに入って見つかった瞬間に詳細を開く(そうしないと一覧で止まる)
-    const p = pjs.find(x => x.id === openProjectId);
-    if (p) { setHandledOpenProjectId(openProjectId); setSelP(p); }
-  }
-  // 消費したら親(App.jsx)側のopenProjectIdも即座にnullへ戻す(第8弾テーマ17)。そうしないと、
-  // 消費後に別の画面から案件一覧へ普通に入ったときも、残ったidで同じ案件詳細が開いてしまう。
-  // 親のstateをここで直接更新すると「レンダー中に別コンポーネントを更新した」エラーになるため、
-  // useEffectで行う
+  // 他の画面(見積の取り込みなど)から、特定の案件を開いた状態でこの画面に入る。
+  // 取り込み直後は、一覧データ(pjs)への反映がほんの一瞬だけ遅れることがある(PCが遅いほど起きやすい)。
+  // そこで「見つかるまで待って、pjsに入った瞬間に詳細を開く」形にして、PCの速さに関係なく確実に開く。
+  // 開けたら openProjectId は null に戻す(残すと、あとで普通に一覧へ入ったとき同じ案件が勝手に開くため)。
   useEffect(() => {
-    if (handledOpenProjectId && handledOpenProjectId === openProjectId) setOpenProjectId(null);
-  }, [handledOpenProjectId, openProjectId, setOpenProjectId]);
+    if (!openProjectId) return;
+    const p = pjs.find(x => x.id === openProjectId);
+    if (!p) return; // まだ一覧に入っていない→pjsが更新されたら、このeffectが再実行されて開く
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ナビゲーションの意図に合わせて案件詳細を開く正当な用途
+    setSelP(p);
+    setOpenProjectId(null);
+  }, [openProjectId, pjs, setOpenProjectId]);
   const [modal, setModal] = useState(null);
   const [fltS, setFltS] = useState("すべて");
   const [fltInCharge, setFltInCharge] = useState("すべて");
