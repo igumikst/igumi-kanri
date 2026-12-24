@@ -146,6 +146,7 @@ export default function QuoteImport({ pjs, submittedQuotes, wonQuotes, setPjs, c
     const files = Array.from(fileList || []);
     if (!files.length) return;
     setReading(true);
+    try {
     // ライブラリが大きいので、ファイルを選んだ時だけ読み込む
     const [{ parseConcluWorkbook }, { parseEstFile }, { parseSelfQuoteWorkbook, isSelfQuoteWorkbook }, { parseSelfQuotePdfFile }, { parseSelfCoverWorkbook, isSelfCoverWorkbook }, XLSX] = await Promise.all([
       import("../lib/quoteImport/parseConclu.js"),
@@ -179,7 +180,16 @@ export default function QuoteImport({ pjs, submittedQuotes, wonQuotes, setPjs, c
       }
     }
     setResults(prev => [...prev.filter(r => !next.some(n => n.key === r.key)), ...next]);
-    setReading(false);
+    } catch (e) {
+      // ここで失敗するのは、たいてい「アプリを新しくデプロイした直後に、古い画面が古い部品(JS)を読もうとした」ケース。再読み込みで直ることが多い。
+      console.warn("見積読み取りの準備に失敗:", e);
+      if (typeof window !== "undefined" && window.confirm("読み取りの準備に失敗しました。アプリが新しくなっている可能性があります。\n再読み込みしますか?(そのあと、もう一度ファイルを選んでください)")) {
+        window.location.reload();
+        return;
+      }
+    } finally {
+      setReading(false);
+    }
   };
 
   const back = () => {
