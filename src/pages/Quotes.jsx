@@ -1021,7 +1021,7 @@ ${e.message}` : "見積書を出力できませんでした。");
                                 {l.line_type !== "labor" ? (
                                   <>
                                     <input type="number" value={l.sale_price} onChange={e => updateLine(l.key, { sale_price: e.target.value })} title={priceHint(l)} style={{ ...cin, width: d.priceWidth, textAlign: "right" }} />
-                                    {(edRate(ed) ?? 1) !== 1 && <div style={{ marginTop: 2, textAlign: "right" }}><button type="button" onClick={() => updateLine(l.key, { sale_price: applyRate(Number(l.sale_price) || 0, edRate(ed)) })} title={`いま入っている単価(1倍の金額)に掛け率 ${edRate(ed)} をかけます`} style={{ border: "1px solid #FDBA74", background: "#FFF7ED", color: "#9A3412", borderRadius: 6, padding: "1px 6px", fontSize: 10, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>×{edRate(ed)}</button></div>}
+                                    {l.line_type === "adjust" && (edRate(ed) ?? 1) !== 1 && <div style={{ marginTop: 2, textAlign: "right" }}><button type="button" onClick={() => updateLine(l.key, { sale_price: applyRate(Number(l.sale_price) || 0, edRate(ed)) })} title={`いま入っている単価(1倍の金額)に掛け率 ${edRate(ed)} をかけます`} style={{ border: "1px solid #FDBA74", background: "#FFF7ED", color: "#9A3412", borderRadius: 6, padding: "1px 6px", fontSize: 10, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>×{edRate(ed)}</button></div>}
                                   </>
                                 ) : (
                                   <span style={{ color: "#374151" }}>{fmt(l.sale_price)}</span>
@@ -1095,7 +1095,7 @@ ${e.message}` : "見積書を出力できませんでした。");
                               {l.line_type !== "labor" ? (
                                 <>
                                   <input type="number" value={l.sale_price} onChange={e => updateLine(l.key, { sale_price: e.target.value })} title={priceHint(l)} style={{ width: 90, padding: "4px 6px", borderRadius: 6, border: "1.5px solid #E5E7EB", fontSize: 12, color: "#1F2937" }} />
-                                  {(edRate(ed) ?? 1) !== 1 && <div style={{ marginTop: 3 }}><button type="button" onClick={() => updateLine(l.key, { sale_price: applyRate(Number(l.sale_price) || 0, edRate(ed)) })} title={`いま入っている単価(1倍の金額)に掛け率 ${edRate(ed)} をかけます`} style={{ border: "1px solid #FDBA74", background: "#FFF7ED", color: "#9A3412", borderRadius: 6, padding: "1px 6px", fontSize: 10, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>×{edRate(ed)}にする</button></div>}
+                                  {l.line_type === "adjust" && (edRate(ed) ?? 1) !== 1 && <div style={{ marginTop: 3 }}><button type="button" onClick={() => updateLine(l.key, { sale_price: applyRate(Number(l.sale_price) || 0, edRate(ed)) })} title={`いま入っている単価(1倍の金額)に掛け率 ${edRate(ed)} をかけます`} style={{ border: "1px solid #FDBA74", background: "#FFF7ED", color: "#9A3412", borderRadius: 6, padding: "1px 6px", fontSize: 10, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>×{edRate(ed)}にする</button></div>}
                                 </>
                               ) : (
                                 <span style={{ fontSize: 12, color: "#374151" }}>{fmt(l.sale_price)}</span>
