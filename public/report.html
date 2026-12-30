@@ -207,7 +207,7 @@ body.ext-mode .ext-hide{display:none!important}
     <div class="card-ttl">📋 調査報告書<span class="union-badge">ユニオン専用</span></div>
     <div class="field"><label>建築物名称 *（表紙・報告書にリンク）</label><input type="text" id="u-building" placeholder="例: 若葉台パークヒルズB棟"></div>
     <div class="field"><label>住所</label><input type="text" id="u-address" placeholder="例: 東京都〇〇市〇〇町１丁目２３－４"></div>
-    <div class="field"><label>工事名称 *（表紙・報告書にリンク）</label><input type="text" id="u-workname" placeholder="例: 303給湯管復旧工事" onblur="this.value=withRoomSuffix(this.value.trim());refreshPreview()"><div style="font-size:11px;color:#888;margin-top:3px">※ 号室は入れなくてOK。表紙には号室付きで反映されます</div></div>
+    <div class="field"><label>工事名称 *（表紙・報告書にリンク）</label><input type="text" id="u-workname" placeholder="例: 303給湯管復旧工事" onblur="this.value=withRoomSuffix(this.value.trim(),false);refreshPreview()"><div style="font-size:11px;color:#888;margin-top:3px">※ 号室は入れなくてOK。表紙には号室付きで反映されます</div></div>
     <div class="field"><label>作業実施日</label><input type="date" id="u-date" oninput="onDateChange()">
       <div id="u-date-extra"></div>
       <button type="button" class="date-add" onclick="addDateField('union')">＋ 日付を追加</button>
@@ -241,7 +241,7 @@ body.ext-mode .ext-hide{display:none!important}
     <div class="card-ttl">📋 基本情報</div>
     <div class="field"><label>物件名 *</label><input type="text" id="prop-name" placeholder="例: ビューパレー新宿新都心" oninput="refreshPreview()"></div>
     <div class="field"><label>住所</label><input type="text" id="prop-address" placeholder="例: 東京都〇〇市〇〇町１丁目２３－４"></div>
-    <div class="field"><label>件名 *</label><input type="text" id="work-name" placeholder="例: 102　漏水調査" oninput="refreshPreview()" onblur="this.value=withRoomSuffix(this.value.trim());refreshPreview()"><div style="font-size:11px;color:#888;margin-top:3px">※ 号室は入れなくてOK。表紙には号室付きで反映されます</div></div>
+    <div class="field"><label>件名 *</label><input type="text" id="work-name" placeholder="例: 102漏水調査" oninput="refreshPreview()" onblur="this.value=withRoomSuffix(this.value.trim(),true);refreshPreview()"><div style="font-size:11px;color:#888;margin-top:3px">※ 号室は入れなくてOK。表紙には号室付きで反映されます</div></div>
     <div class="field"><label>作業日 *</label><input type="date" id="work-date" oninput="onDateChange()">
       <div id="work-date-extra"></div>
       <button type="button" class="date-add" onclick="addDateField('normal')">＋ 日付を追加</button>
@@ -873,14 +873,18 @@ async function embedCoverLogo(ws,wb,size){
 const UNION_COVER_LOGO_SIZE={width:130,height:92};
 
 // 件名の頭が部屋番号(数字・複数は「・」区切り)のときだけ、自動で「号室」を補う。
-// すでに「号室」が付いていれば二重にしない。数字で始まらない件名はそのまま返す。
-function withRoomSuffix(s){
+// addSpace=true のときは号室と工事名の間に全角スペースを1つ入れる(件名用)。
+// addSpace=false のときはスペース無しで詰める(ユニオン工事名称用)。
+// すでに「号室」が付いていても二重にせず、スペースの有無も整える。数字で始まらない名称はそのまま返す。
+function withRoomSuffix(s, addSpace){
   if(!s) return s;
   const m=s.match(/^([0-9０-９]+(?:[・、,][0-9０-９]+)*)/);
   if(!m) return s;
   const after=s.slice(m[0].length);
-  if(after.startsWith('号室')) return s;
-  return m[0]+'号室'+after;
+  if(after.startsWith('号室')&&!addSpace) return s;
+  const body=(after.startsWith('号室')?after.slice(2):after).replace(/^[ 　]+/,'');
+  const sep=(addSpace&&body)?'　':'';
+  return m[0]+'号室'+sep+body;
 }
 
 function getExportFilename(ext){
