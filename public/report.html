@@ -207,7 +207,7 @@ body.ext-mode .ext-hide{display:none!important}
     <div class="card-ttl">📋 調査報告書<span class="union-badge">ユニオン専用</span></div>
     <div class="field"><label>建築物名称 *（表紙・報告書にリンク）</label><input type="text" id="u-building" placeholder="例: 若葉台パークヒルズB棟"></div>
     <div class="field"><label>住所</label><input type="text" id="u-address" placeholder="例: 東京都〇〇市〇〇町１丁目２３－４"></div>
-    <div class="field"><label>工事名称 *（表紙・報告書にリンク）</label><input type="text" id="u-workname" placeholder="例: 303給湯管復旧工事" onblur="this.value=withRoomSuffix(this.value.trim());refreshPreview()"><div style="font-size:11px;color:#888;margin-top:3px">※ 頭に部屋番号を入れると「号室」は自動で付きます（例: 303給湯管復旧工事 → 303号室給湯管復旧工事）。数字で始まらない名称はそのままでOK</div></div>
+    <div class="field"><label>工事名称 *（表紙・報告書にリンク）</label><input type="text" id="u-workname" placeholder="例: 303給湯管復旧工事" onblur="this.value=withRoomSuffix(this.value.trim());refreshPreview()"><div style="font-size:11px;color:#888;margin-top:3px">※ 号室は入れなくてOK。表紙には号室付きで反映されます</div></div>
     <div class="field"><label>作業実施日</label><input type="date" id="u-date" oninput="onDateChange()">
       <div id="u-date-extra"></div>
       <button type="button" class="date-add" onclick="addDateField('union')">＋ 日付を追加</button>
@@ -241,7 +241,7 @@ body.ext-mode .ext-hide{display:none!important}
     <div class="card-ttl">📋 基本情報</div>
     <div class="field"><label>物件名 *</label><input type="text" id="prop-name" placeholder="例: ビューパレー新宿新都心" oninput="refreshPreview()"></div>
     <div class="field"><label>住所</label><input type="text" id="prop-address" placeholder="例: 東京都〇〇市〇〇町１丁目２３－４"></div>
-    <div class="field"><label>件名 *</label><input type="text" id="work-name" placeholder="例: 102　漏水調査" oninput="refreshPreview()" onblur="this.value=withRoomSuffix(this.value.trim());refreshPreview()"><div style="font-size:11px;color:#888;margin-top:3px">※ 頭に部屋番号を入れると「号室」は自動で付きます（例: 102　漏水調査 → 102号室　漏水調査）。数字で始まらない件名はそのままでOK</div></div>
+    <div class="field"><label>件名 *</label><input type="text" id="work-name" placeholder="例: 102　漏水調査" oninput="refreshPreview()" onblur="this.value=withRoomSuffix(this.value.trim());refreshPreview()"><div style="font-size:11px;color:#888;margin-top:3px">※ 号室は入れなくてOK。表紙には号室付きで反映されます</div></div>
     <div class="field"><label>作業日 *</label><input type="date" id="work-date" oninput="onDateChange()">
       <div id="work-date-extra"></div>
       <button type="button" class="date-add" onclick="addDateField('normal')">＋ 日付を追加</button>
